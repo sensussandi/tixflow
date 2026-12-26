@@ -325,17 +325,21 @@ docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
 
 ---
 
-## Deployment (Vercel + Render)
+## Deployment (100% Free Tier, No Credit Card)
 
-The repository includes production-ready deployment manifests ([`render.yaml`](render.yaml) and [`apps/api/Dockerfile`](apps/api/Dockerfile)):
+Deploy TixFlow using a completely free, no-credit-card stack (`Vercel` + `Render Free Web Service` + `Neon` + `Upstash`) with [`apps/api/Dockerfile`](apps/api/Dockerfile):
 
-1. **Backend API + PostgreSQL + Redis (Render Blueprint):**
-   - Go to [Render Dashboard](https://dashboard.render.com) -> **New +** -> **Blueprint** -> select `sensussandi/tixflow`.
-   - Render provisions `tixflow-db` (PostgreSQL), `tixflow-redis` (Redis), and `tixflow-api` (runs migrations + seed automatically on startup, sets `COOKIE_SAME_SITE=none`, and generates production secrets).
-2. **Frontend Web (Vercel):**
-   - Go to [Vercel](https://vercel.com/new) -> import `sensussandi/tixflow`, set **Root Directory** to `apps/web`, and set `NEXT_PUBLIC_API_URL` to your Render API URL (e.g. `https://tixflow-api.onrender.com`).
-3. **Link CORS:**
-   - Copy your deployed Vercel URL into `WEB_ORIGIN` on the `tixflow-api` Render service and redeploy.
+1. **PostgreSQL 16 ([Neon](https://console.neon.tech)):**
+   - Sign in with GitHub -> **Create Project** (`tixflow`) -> copy the `postgresql://...` connection string for `DATABASE_URL`.
+2. **Redis 7 ([Upstash](https://console.upstash.com)):**
+   - Sign in with GitHub -> **Create Database** (Redis) -> copy the `rediss://...` TLS URL for `REDIS_URL`.
+3. **Backend API ([Render](https://dashboard.render.com) Free Web Service, manual):**
+   - Click **New +** -> **Web Service** (select `sensussandi/tixflow`), choose **Free ($0/month)**, set Runtime to **Docker**, **Dockerfile Path** to `apps/api/Dockerfile`, and **Docker Build Context** to `.`.
+   - Set environment variables: `NODE_ENV=production`, `PORT=4000`, `COOKIE_SAME_SITE=none`, `ENABLE_DEMO_AUTH=true`, `PAYMENT_PROVIDER=simulator`, `DATABASE_URL`, `REDIS_URL`, strong random `JWT_SECRET` (32+ chars), `QR_SIGNING_SECRET` (32+ chars), `SIMULATOR_WEBHOOK_SECRET` (16+ chars), and `WEB_ORIGIN`.
+   - On startup, the Docker container automatically runs `db:migrate` and `db:seed` before starting Fastify.
+4. **Frontend Web ([Vercel](https://vercel.com/new)):**
+   - Import `sensussandi/tixflow`, set **Root Directory** to `apps/web`, and set `NEXT_PUBLIC_API_URL` to your Render API URL (e.g. `https://tixflow-api.onrender.com`).
+   - Once deployed, update `WEB_ORIGIN` on Render to your Vercel URL and redeploy.
 
 ---
 
