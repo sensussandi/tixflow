@@ -141,7 +141,7 @@ export function QrScanner({ eventId, onCheckedIn }: QrScannerProps) {
       source: 'camera' | 'manual',
     ) => {
       const dedupeKey = payload.qrPayload ?? payload.ticketCode ?? '';
-      if (!dedupeKey) {
+      if (!dedupeKey || inFlightRef.current) {
         return;
       }
 
@@ -149,9 +149,6 @@ export function QrScanner({ eventId, onCheckedIn }: QrScannerProps) {
         const now = Date.now();
         const lastSeen = recentScansRef.current.get(dedupeKey);
         if (lastSeen && now - lastSeen < SCAN_COOLDOWN_MS) {
-          return;
-        }
-        if (inFlightRef.current) {
           return;
         }
         recentScansRef.current.set(dedupeKey, now);
@@ -340,9 +337,13 @@ export function QrScanner({ eventId, onCheckedIn }: QrScannerProps) {
         <div className="overflow-hidden rounded-md border border-border bg-muted">
           <div
             id={readerElementId}
-            className={cameraActive ? 'min-h-[260px] w-full' : 'hidden'}
+            className={
+              cameraActive || cameraStarting
+                ? 'min-h-[260px] w-full'
+                : 'h-0 w-full overflow-hidden'
+            }
           />
-          {!cameraActive && (
+          {!cameraActive && !cameraStarting && (
             <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 p-6 text-center">
               <Camera className="h-8 w-8 text-ink-secondary" aria-hidden="true" />
               <p className="text-sm font-medium text-ink">

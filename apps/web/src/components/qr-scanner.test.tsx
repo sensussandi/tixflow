@@ -173,4 +173,49 @@ describe('QrScanner', () => {
     expect(invalidBanner).toHaveTextContent(/Tiket Tidak Valid/i);
     expect(invalidBanner).toHaveTextContent('Tiket tidak ditemukan');
   });
+
+  it('keeps QR reader container non-hidden with w-full when idle and prevents concurrent double-submit on manual verification', async () => {
+    const user = userEvent.setup();
+    let resolveFetch!: (value: Response) => void;
+    const pendingResponse = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockReturnValueOnce(pendingResponse);
+
+    const { container } = render(<QrScanner eventId={eventId} />);
+
+    const readerEl = container.querySelector('[id^="tixflow-qr-reader-"]');
+    expect(readerEl).not.toBeNull();
+    expect(readerEl).not.toHaveClass('hidden');
+    expect(readerEl).toHaveClass('w-full', 'h-0', 'overflow-hidden');
+
+    const input = screen.getByLabelText(/Kode Tiket Manual/i);
+    await user.type(input, 'TIX-FAST-0001{enter}');
+    await user.keyboard('{enter}');
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    resolveFetch(
+      jsonResponse(
+        {
+          status: 'SUCCESS',
+          ticket: {
+            id: 'ticket-4',
+            ticketCode: 'TIX-FAST-0001',
+            ownerName: 'Dina Lestari',
+            ownerEmail: 'dina@tixflow.local',
+            tierName: 'VIP Seated',
+            seatLabel: 'A-01',
+            checkedInAt: '2027-02-14T11:35:00.000Z',
+          },
+        },
+        200,
+      ),
+    );
+
+    const banner = await screen.findByTestId('checkin-result-banner');
+    expect(banner).toHaveAttribute('data-checkin-status', 'SUCCESS');
+  });
 });

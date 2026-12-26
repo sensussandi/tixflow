@@ -165,7 +165,7 @@ function GateCheckInContent({ eventId }: { eventId: string }) {
             <button
               type="button"
               onClick={() => setSessionLogs([])}
-              className="min-h-[36px] rounded px-2.5 text-xs font-medium text-ink-secondary hover:bg-muted hover:text-ink"
+              className="min-h-[40px] rounded px-3 text-xs font-medium text-ink-secondary hover:bg-muted hover:text-ink"
             >
               Bersihkan Log
             </button>
