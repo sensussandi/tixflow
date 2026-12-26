@@ -1,7 +1,6 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { buildApp } from '../dist/app.js';
 
-let appPromise: ReturnType<typeof buildApp> | null = null;
+let appPromise = null;
 
 async function getApp() {
   if (!appPromise) {
@@ -13,7 +12,7 @@ async function getApp() {
   return appPromise;
 }
 
-export default async function handler(req: IncomingMessage, res: ServerResponse) {
+export default async function handler(req, res) {
   const app = await getApp();
   app.server.emit('request', req, res);
 }
