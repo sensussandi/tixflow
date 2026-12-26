@@ -14,7 +14,7 @@ COPY apps/api apps/api
 RUN pnpm --filter @tixflow/shared build && pnpm --filter @tixflow/api build
 
 ENV NODE_ENV=production
-ENV PORT=4000
-EXPOSE 4000
+ENV PORT=7860
+EXPOSE 7860
 
-CMD ["sh", "-c", "pnpm --filter @tixflow/api db:migrate && pnpm --filter @tixflow/api db:seed && node apps/api/dist/server.js"]
+CMD ["sh", "-c", "node apps/api/dist/db/migrate.js && node apps/api/dist/db/seed.js && node apps/api/dist/server.js"]
