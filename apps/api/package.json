@@ -12,11 +12,16 @@
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/cors": "^11.4.3",
     "@tixflow/shared": "workspace:*",
     "bcryptjs": "^3.0.2",
     "dotenv": "^16.4.7",
     "drizzle-orm": "^0.40.0",
+    "fastify": "^5.12.10",
+    "fastify-plugin": "^6.0.1",
     "ioredis": "^5.5.0",
+    "jose": "^6.3.1",
     "pg": "^8.13.3",
     "zod": "^3.24.2"
   },
