@@ -6,8 +6,11 @@ import { config, type AppConfig } from './config.js';
 import { db, type Database } from './db/index.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
+import type { PaymentProviderName } from '@tixflow/shared';
 import { orderRoutes } from './modules/orders/routes.js';
 import type { OnSeatUpdate } from './modules/orders/types.js';
+import type { OnOrderPaid, PaymentProvider } from './modules/payments/provider.js';
+import { paymentRoutes } from './modules/payments/routes.js';
 import { createSeatPubSub } from './modules/realtime/pubsub.js';
 import { sseRoutes } from './modules/realtime/sse-routes.js';
 import { authPlugin } from './plugins/auth.js';
@@ -24,6 +27,8 @@ export interface BuildAppOptions {
   redis?: Redis;
   config?: AppConfig;
   onSeatUpdate?: OnSeatUpdate;
+  onOrderPaid?: OnOrderPaid;
+  paymentProviders?: Partial<Record<PaymentProviderName, PaymentProvider>>;
 }
 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -70,6 +75,13 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     db: database,
     redis,
     onSeatUpdate: opts.onSeatUpdate ?? publishSeatUpdate,
+  });
+  await app.register(paymentRoutes, {
+    db: database,
+    config: appConfig,
+    onSeatUpdate: opts.onSeatUpdate ?? publishSeatUpdate,
+    onOrderPaid: opts.onOrderPaid,
+    paymentProviders: opts.paymentProviders,
   });
 
   return app;

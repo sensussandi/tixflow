@@ -16,7 +16,7 @@ const SWEEP_BATCH_SIZE = 100;
 export async function releasePendingOrderInTx(
   tx: DbTransaction,
   order: { id: string; eventId: string },
-  nextStatus: 'EXPIRED' | 'CANCELLED',
+  nextStatus: 'EXPIRED' | 'CANCELLED' | 'FAILED',
   serverNow: Date,
 ): Promise<SeatUpdatePayload> {
   const items = await tx
