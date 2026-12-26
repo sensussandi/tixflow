@@ -1,0 +1,16 @@
+{
+  "name": "tixflow",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @tixflow/api db:generate",
+    "db:migrate": "pnpm --filter @tixflow/api db:migrate",
+    "db:seed": "pnpm --filter @tixflow/api db:seed"
+  }
+}
