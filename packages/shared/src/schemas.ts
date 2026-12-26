@@ -107,6 +107,50 @@ export const createEventSchema = z
     });
   });
 
+export const updateEventSchema = z
+  .object({
+    title: z.string().trim().min(3).max(160).optional(),
+    slug: z
+      .string()
+      .trim()
+      .min(3)
+      .max(180)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase kebab-case')
+      .optional(),
+    description: z.string().trim().min(10).max(5000).optional(),
+    category: eventCategorySchema.optional(),
+    venueName: z.string().trim().min(2).max(160).optional(),
+    city: z.string().trim().min(2).max(100).optional(),
+    bannerUrl: bannerUrlSchema.optional(),
+    startAt: z.string().datetime({ offset: true }).optional(),
+    endAt: z.string().datetime({ offset: true }).optional(),
+    venuePreset: venuePresetSchema.optional(),
+    status: eventStatusSchema.optional(),
+    tiers: z.array(eventTierInputSchema).min(1).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.startAt && data.endAt && Date.parse(data.endAt) <= Date.parse(data.startAt)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endAt'],
+        message: 'endAt must be after startAt',
+      });
+    }
+    if (data.tiers) {
+      const seen = new Set<string>();
+      data.tiers.forEach((tier, index) => {
+        if (seen.has(tier.zoneKey)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['tiers', index, 'zoneKey'],
+            message: `Duplicate zoneKey "${tier.zoneKey}"`,
+          });
+        }
+        seen.add(tier.zoneKey);
+      });
+    }
+  });
+
 export const reserveQuotaItemSchema = z.object({
   tierId: z.string().uuid(),
   quantity: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER),
@@ -191,6 +235,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type EventTierInput = z.infer<typeof eventTierInputSchema>;
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type ReserveOrderInput = z.infer<typeof reserveOrderSchema>;
 export type CheckoutPayInput = z.infer<typeof checkoutPaySchema>;
 export type CheckInVerifyInput = z.infer<typeof checkInVerifySchema>;

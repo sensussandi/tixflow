@@ -5,6 +5,7 @@ import type { Redis } from 'ioredis';
 import { config, type AppConfig } from './config.js';
 import { db, type Database } from './db/index.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { eventRoutes } from './modules/events/routes.js';
 import { authPlugin } from './plugins/auth.js';
 import { createRedisClient } from './redis/index.js';
 
@@ -45,6 +46,7 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
   }));
 
   await app.register(authRoutes, { db: database, redis, config: appConfig });
+  await app.register(eventRoutes, { db: database });
 
   return app;
 }
