@@ -3,7 +3,7 @@
 import { AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { ApiError, apiFetch } from '@/lib/api';
 import type { AuthUser } from '@/lib/types';
@@ -20,11 +20,19 @@ function getSafeNextPath(raw: string | null): string {
   return raw;
 }
 
+function resolveRedirectTarget(role: AuthUser['role'], nextPath: string): string {
+  if (role === 'ORGANIZER' && nextPath === '/') {
+    return '/organizer';
+  }
+  return nextPath;
+}
+
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get('next'));
   const { user, refresh, demoLoginBuyer, demoLoginOrganizer } = useAuth();
+  const redirectedRef = useRef(false);
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
@@ -35,8 +43,9 @@ function LoginFormContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user && !submitting && !demoLoading) {
-      router.replace(nextPath);
+    if (user && !submitting && !demoLoading && !redirectedRef.current) {
+      redirectedRef.current = true;
+      router.replace(resolveRedirectTarget(user.role, nextPath));
     }
   }, [user, submitting, demoLoading, nextPath, router]);
 
@@ -69,13 +78,14 @@ function LoginFormContent() {
           ? { email: email.trim(), password }
           : { name: name.trim(), email: email.trim(), password };
 
-      await apiFetch<{ user: AuthUser }>(endpoint, {
+      const data = await apiFetch<{ user: AuthUser }>(endpoint, {
         method: 'POST',
         body: JSON.stringify(body),
       });
 
       await refresh();
-      router.push(nextPath);
+      redirectedRef.current = true;
+      router.push(resolveRedirectTarget(data.user.role, nextPath));
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
@@ -91,12 +101,10 @@ function LoginFormContent() {
     setDemoLoading(role);
     setErrorMessage(null);
     try {
-      if (role === 'buyer') {
-        await demoLoginBuyer();
-      } else {
-        await demoLoginOrganizer();
-      }
-      router.push(role === 'organizer' && nextPath === '/' ? '/organizer' : nextPath);
+      const authedUser =
+        role === 'buyer' ? await demoLoginBuyer() : await demoLoginOrganizer();
+      redirectedRef.current = true;
+      router.push(resolveRedirectTarget(authedUser.role, nextPath));
     } catch (err) {
       setErrorMessage(
         err instanceof Error

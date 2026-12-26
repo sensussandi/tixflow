@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { EventCategory } from '@tixflow/shared';
 import { apiFetch } from '@/lib/api';
 import {
@@ -204,57 +204,108 @@ function EventCard({
   );
 }
 
+const VALID_CATEGORIES = new Set<EventCategory>([
+  'CONCERT',
+  'FESTIVAL',
+  'THEATER',
+  'SEMINAR',
+]);
+const VALID_SORTS = new Set<SortOption>(['date', 'price', 'popular']);
+
 function CatalogContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '');
-  const [debouncedQuery, setDebouncedQuery] = useState(searchParams.get('q') ?? '');
-  const [category, setCategory] = useState<EventCategory | ''>(
-    (searchParams.get('category') as EventCategory | null) ?? '',
-  );
-  const [sort, setSort] = useState<SortOption>(
-    (searchParams.get('sort') as SortOption | null) ?? 'date',
-  );
-  const [status, setStatus] = useState<StatusOption>(
-    searchParams.get('status') === 'ended' ? 'ended' : 'active',
-  );
-  const [fromDate, setFromDate] = useState(searchParams.get('from') ?? '');
-  const [toDate, setToDate] = useState(searchParams.get('to') ?? '');
+  const urlQuery = searchParams.get('q') ?? '';
+  const rawCategory = searchParams.get('category') as EventCategory | null;
+  const category: EventCategory | '' =
+    rawCategory && VALID_CATEGORIES.has(rawCategory) ? rawCategory : '';
+  const rawSort = searchParams.get('sort') as SortOption | null;
+  const sort: SortOption = rawSort && VALID_SORTS.has(rawSort) ? rawSort : 'date';
+  const status: StatusOption =
+    searchParams.get('status') === 'ended' ? 'ended' : 'active';
+  const fromDate = searchParams.get('from') ?? '';
+  const toDate = searchParams.get('to') ?? '';
+
+  const [searchInput, setSearchInput] = useState(urlQuery);
+  const prevUrlQueryRef = useRef(urlQuery);
 
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const searchParamsString = searchParams.toString();
+
+  const updateUrlParams = useCallback(
+    (patch: {
+      q?: string;
+      category?: EventCategory | '';
+      sort?: SortOption;
+      status?: StatusOption;
+      from?: string;
+      to?: string;
+    }) => {
+      const params = new URLSearchParams(searchParamsString);
+      if (patch.q !== undefined) {
+        if (patch.q) params.set('q', patch.q);
+        else params.delete('q');
+      }
+      if (patch.category !== undefined) {
+        if (patch.category) params.set('category', patch.category);
+        else params.delete('category');
+      }
+      if (patch.sort !== undefined) {
+        if (patch.sort !== 'date') params.set('sort', patch.sort);
+        else params.delete('sort');
+      }
+      if (patch.status !== undefined) {
+        if (patch.status === 'ended') params.set('status', 'ended');
+        else params.delete('status');
+      }
+      if (patch.from !== undefined) {
+        if (patch.from) params.set('from', patch.from);
+        else params.delete('from');
+      }
+      if (patch.to !== undefined) {
+        if (patch.to) params.set('to', patch.to);
+        else params.delete('to');
+      }
+
+      const qs = params.toString();
+      router.replace(qs ? `/?${qs}` : '/', { scroll: false });
+    },
+    [router, searchParamsString],
+  );
+
+  // Sync the controlled search input whenever the URL query changes externally
+  // (e.g., clicking "Event" in the navbar or navigating Back/Forward).
   useEffect(() => {
+    if (prevUrlQueryRef.current !== urlQuery) {
+      prevUrlQueryRef.current = urlQuery;
+      setSearchInput(urlQuery);
+    }
+  }, [urlQuery]);
+
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === urlQuery) {
+      return;
+    }
     const timer = setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
+      if (prevUrlQueryRef.current === urlQuery) {
+        prevUrlQueryRef.current = trimmed;
+        updateUrlParams({ q: trimmed });
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const buildQueryString = useCallback(() => {
-    const params = new URLSearchParams();
-    if (debouncedQuery) params.set('q', debouncedQuery);
-    if (category) params.set('category', category);
-    if (sort !== 'date') params.set('sort', sort);
-    if (status === 'ended') params.set('status', 'ended');
-    if (fromDate) params.set('from', fromDate);
-    if (toDate) params.set('to', toDate);
-    return params.toString();
-  }, [debouncedQuery, category, sort, status, fromDate, toDate]);
-
-  useEffect(() => {
-    const qs = buildQueryString();
-    router.replace(qs ? `/?${qs}` : '/', { scroll: false });
-  }, [buildQueryString, router]);
+  }, [searchInput, urlQuery, updateUrlParams]);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
     setError(null);
 
     const apiParams = new URLSearchParams();
-    if (debouncedQuery) apiParams.set('q', debouncedQuery);
+    if (urlQuery) apiParams.set('q', urlQuery);
     if (category) apiParams.set('category', category);
     apiParams.set('sort', sort);
     apiParams.set('status', status);
@@ -275,30 +326,34 @@ function CatalogContent() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedQuery, category, sort, status, fromDate, toDate]);
+  }, [urlQuery, category, sort, status, fromDate, toDate]);
 
   useEffect(() => {
     void fetchEvents();
   }, [fetchEvents]);
 
   const hasActiveFilters = Boolean(
-    debouncedQuery || category || fromDate || toDate || status === 'ended',
+    urlQuery || category || fromDate || toDate || status === 'ended',
   );
 
   const resetFilters = () => {
+    prevUrlQueryRef.current = '';
     setSearchInput('');
-    setDebouncedQuery('');
-    setCategory('');
-    setSort('date');
-    setStatus('active');
-    setFromDate('');
-    setToDate('');
+    router.replace('/', { scroll: false });
+  };
+
+  const handleClearSearch = () => {
+    prevUrlQueryRef.current = '';
+    setSearchInput('');
+    if (urlQuery) {
+      updateUrlParams({ q: '' });
+    }
   };
 
   const showFeatured =
     events.length >= 2 &&
     status === 'active' &&
-    !debouncedQuery &&
+    !urlQuery &&
     !category &&
     !fromDate &&
     !toDate;
@@ -326,8 +381,8 @@ function CatalogContent() {
             type="button"
             role="tab"
             aria-selected={status === 'active'}
-            onClick={() => setStatus('active')}
-            className={`min-h-[38px] rounded px-3.5 text-sm font-semibold transition-colors ${
+            onClick={() => updateUrlParams({ status: 'active' })}
+            className={`min-h-[40px] rounded px-3.5 text-sm font-semibold transition-colors ${
               status === 'active'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
@@ -339,8 +394,8 @@ function CatalogContent() {
             type="button"
             role="tab"
             aria-selected={status === 'ended'}
-            onClick={() => setStatus('ended')}
-            className={`min-h-[38px] rounded px-3.5 text-sm font-semibold transition-colors ${
+            onClick={() => updateUrlParams({ status: 'ended' })}
+            className={`min-h-[40px] rounded px-3.5 text-sm font-semibold transition-colors ${
               status === 'ended'
                 ? 'bg-surface text-ink shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
@@ -375,7 +430,7 @@ function CatalogContent() {
             {searchInput && (
               <button
                 type="button"
-                onClick={() => setSearchInput('')}
+                onClick={handleClearSearch}
                 aria-label="Hapus kata kunci pencarian"
                 className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-ink-secondary hover:bg-muted hover:text-ink"
               >
@@ -392,7 +447,7 @@ function CatalogContent() {
               id="filter-from"
               type="date"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => updateUrlParams({ from: e.target.value })}
               aria-label="Dari tanggal"
               className="min-h-[44px] w-full rounded-md border border-border bg-canvas px-3 text-sm text-ink focus:border-ink"
             />
@@ -406,7 +461,7 @@ function CatalogContent() {
               id="filter-to"
               type="date"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(e) => updateUrlParams({ to: e.target.value })}
               aria-label="Sampai tanggal"
               className="min-h-[44px] w-full rounded-md border border-border bg-canvas px-3 text-sm text-ink focus:border-ink"
             />
@@ -419,7 +474,7 @@ function CatalogContent() {
             <select
               id="filter-sort"
               value={sort}
-              onChange={(e) => setSort(e.target.value as SortOption)}
+              onChange={(e) => updateUrlParams({ sort: e.target.value as SortOption })}
               className="min-h-[44px] w-full rounded-md border border-border bg-canvas px-3 text-sm font-medium text-ink focus:border-ink"
             >
               <option value="date">Urutkan: Terdekat</option>
@@ -442,8 +497,8 @@ function CatalogContent() {
                   key={option.label}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setCategory(option.value)}
-                  className={`inline-flex min-h-[38px] items-center rounded-md border px-3 text-xs font-semibold transition-colors ${
+                  onClick={() => updateUrlParams({ category: option.value })}
+                  className={`inline-flex min-h-[40px] items-center rounded-md border px-3 text-xs font-semibold transition-colors ${
                     active
                       ? 'border-ink bg-ink text-surface'
                       : 'border-border bg-surface text-ink-secondary hover:border-ink hover:text-ink'
@@ -459,7 +514,7 @@ function CatalogContent() {
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md border border-border bg-muted px-3 text-xs font-semibold text-ink hover:border-ink"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-muted px-3 text-xs font-semibold text-ink hover:border-ink"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset Filter</span>
