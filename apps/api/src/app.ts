@@ -8,8 +8,16 @@ import { authRoutes } from './modules/auth/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
 import { orderRoutes } from './modules/orders/routes.js';
 import type { OnSeatUpdate } from './modules/orders/types.js';
+import { createSeatPubSub } from './modules/realtime/pubsub.js';
+import { sseRoutes } from './modules/realtime/sse-routes.js';
 import { authPlugin } from './plugins/auth.js';
 import { createRedisClient } from './redis/index.js';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    publishSeatUpdate: OnSeatUpdate;
+  }
+}
 
 export interface BuildAppOptions {
   db?: Database;
@@ -28,12 +36,19 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     logger: appConfig.nodeEnv !== 'test',
   });
 
-  // Only close Redis connections created inside buildApp so callers retain lifecycle control.
-  if (ownsRedis) {
-    app.addHook('onClose', async () => {
+  const seatPubSub = createSeatPubSub(appConfig.redisUrl, redis, app.log);
+  const publishSeatUpdate: OnSeatUpdate = async (payload) => {
+    await seatPubSub.publish(payload);
+  };
+  app.decorate('publishSeatUpdate', publishSeatUpdate);
+
+  // Close the dedicated Redis subscriber and any app-owned Redis publisher on shutdown.
+  app.addHook('onClose', async () => {
+    await seatPubSub.close();
+    if (ownsRedis) {
       await redis.quit();
-    });
-  }
+    }
+  });
 
   await app.register(cors, {
     origin: appConfig.webOrigin,
@@ -50,10 +65,11 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   await app.register(authRoutes, { db: database, redis, config: appConfig });
   await app.register(eventRoutes, { db: database });
+  await app.register(sseRoutes, { db: database, pubsub: seatPubSub, config: appConfig });
   await app.register(orderRoutes, {
     db: database,
     redis,
-    onSeatUpdate: opts.onSeatUpdate,
+    onSeatUpdate: opts.onSeatUpdate ?? publishSeatUpdate,
   });
 
   return app;

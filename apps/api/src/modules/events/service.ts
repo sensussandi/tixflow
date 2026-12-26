@@ -585,26 +585,15 @@ export async function listPublicEvents(
   return items;
 }
 
-export async function getPublicEventBySlug(
+async function loadPublicEventDetail(
   db: Database,
-  slug: string,
-  viewerRole: 'BUYER' | 'ORGANIZER' | null,
+  event: EventRow,
 ): Promise<{
   event: PublicEventSummary;
   tiers: TierWithAvailability[];
   seats: PublicSeatView[];
   serverTime: string;
 }> {
-  const [event] = await db
-    .select()
-    .from(events)
-    .where(eq(events.slug, slug))
-    .limit(1);
-
-  if (!event || (event.status === 'DRAFT' && viewerRole !== 'ORGANIZER')) {
-    throw new EventError(404, 'Event not found');
-  }
-
   const tierRows = await db
     .select()
     .from(ticketTiers)
@@ -631,6 +620,58 @@ export async function getPublicEventBySlug(
     tiers,
     seats: seatRows,
     serverTime: new Date().toISOString(),
+  };
+}
+
+export async function getPublicEventBySlug(
+  db: Database,
+  slug: string,
+  viewerRole: 'BUYER' | 'ORGANIZER' | null,
+): Promise<{
+  event: PublicEventSummary;
+  tiers: TierWithAvailability[];
+  seats: PublicSeatView[];
+  serverTime: string;
+}> {
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(eq(events.slug, slug))
+    .limit(1);
+
+  if (!event || (event.status === 'DRAFT' && viewerRole !== 'ORGANIZER')) {
+    throw new EventError(404, 'Event not found');
+  }
+
+  return loadPublicEventDetail(db, event);
+}
+
+export async function getEventSnapshotById(
+  db: Database,
+  eventId: string,
+  viewerRole: 'BUYER' | 'ORGANIZER' | null,
+): Promise<{
+  eventId: string;
+  seats: PublicSeatView[];
+  tiers: TierWithAvailability[];
+  serverTime: string;
+}> {
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(eq(events.id, eventId))
+    .limit(1);
+
+  if (!event || (event.status === 'DRAFT' && viewerRole !== 'ORGANIZER')) {
+    throw new EventError(404, 'Event not found');
+  }
+
+  const detail = await loadPublicEventDetail(db, event);
+  return {
+    eventId: detail.event.id,
+    seats: detail.seats,
+    tiers: detail.tiers,
+    serverTime: detail.serverTime,
   };
 }
 

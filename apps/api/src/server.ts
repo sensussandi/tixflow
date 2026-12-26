@@ -21,7 +21,7 @@ async function start(): Promise<void> {
 
   try {
     await app.listen({ port: config.port, host: '0.0.0.0' });
-    stopExpiryWorker = startExpiryWorker(db, 10_000, undefined, (error) => {
+    stopExpiryWorker = startExpiryWorker(db, 10_000, app.publishSeatUpdate, (error) => {
       app.log.error(error, 'Expiry worker sweep failed');
     });
   } catch (error) {
