@@ -115,6 +115,21 @@ export async function processPaymentWebhook(
       };
     }
 
+    if (lockedOrder.paymentProvider !== null && lockedOrder.paymentProvider !== provider.name) {
+      await tx
+        .update(paymentWebhookLogs)
+        .set({ orderId: lockedOrder.id, resultStatus: 'PROVIDER_MISMATCH' })
+        .where(eq(paymentWebhookLogs.id, insertedLog.id));
+
+      return {
+        idempotent: false,
+        webhookStatus: 'PROVIDER_MISMATCH',
+        orderStatus: lockedOrder.status,
+        orderId: lockedOrder.id,
+        seatPayload: null as SeatUpdatePayload | null,
+      };
+    }
+
     if (parsed.outcome === 'IGNORED') {
       await tx
         .update(paymentWebhookLogs)
@@ -124,6 +139,25 @@ export async function processPaymentWebhook(
       return {
         idempotent: false,
         webhookStatus: 'IGNORED',
+        orderStatus: lockedOrder.status,
+        orderId: lockedOrder.id,
+        seatPayload: null as SeatUpdatePayload | null,
+      };
+    }
+
+    if (
+      parsed.outcome === 'PAID' &&
+      parsed.amountIdr !== undefined &&
+      parsed.amountIdr !== lockedOrder.totalIdr
+    ) {
+      await tx
+        .update(paymentWebhookLogs)
+        .set({ orderId: lockedOrder.id, resultStatus: 'AMOUNT_MISMATCH' })
+        .where(eq(paymentWebhookLogs.id, insertedLog.id));
+
+      return {
+        idempotent: false,
+        webhookStatus: 'AMOUNT_MISMATCH',
         orderStatus: lockedOrder.status,
         orderId: lockedOrder.id,
         seatPayload: null as SeatUpdatePayload | null,

@@ -20,6 +20,8 @@ import { buildApp } from '../../app.js';
 import { sweepExpiredOrders } from '../orders/expiry-worker.js';
 import type { SeatUpdatePayload } from '../orders/types.js';
 import { MidtransSnapAdapter } from './midtrans-adapter.js';
+import { PaymentError, type PaymentProvider } from './provider.js';
+import { processPaymentWebhook } from './webhook-service.js';
 
 const TEST_SIMULATOR_SECRET = 'test-simulator-webhook-secret-12345';
 const TEST_MIDTRANS_SERVER_KEY = 'SB-Mid-server-TestKey123456';
@@ -70,6 +72,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
   const paidHookCalls: Array<{ orderId: string; orderCode: string }> = [];
 
   let app: Awaited<ReturnType<typeof buildApp>>;
+  let midtransApp: Awaited<ReturnType<typeof buildApp>>;
   let organizerId = '';
   let organizerCookie = '';
   let sharedPasswordHash = '';
@@ -248,6 +251,19 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
       },
     });
     await app.ready();
+
+    midtransApp = await buildApp({
+      db,
+      redis,
+      config: makeTestConfig({ paymentProvider: 'midtrans' }),
+      onSeatUpdate: async (payload) => {
+        seatUpdates.push(payload);
+      },
+      onOrderPaid: async (_tx, order) => {
+        paidHookCalls.push({ orderId: order.id, orderCode: order.orderCode });
+      },
+    });
+    await midtransApp.ready();
   });
 
   beforeEach(() => {
@@ -256,6 +272,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
   });
 
   afterAll(async () => {
+    await midtransApp.close();
     await app.close();
 
     if (createdEventIds.length > 0) {
@@ -403,6 +420,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     const sessionRes = await app.inject({
       method: 'GET',
       url: `/api/simulator/sessions/${firstBody.paymentRef}`,
+      headers: { cookie: buyer.cookie },
     });
     expect(sessionRes.statusCode).toBe(200);
     const sessionBody = sessionRes.json<{
@@ -508,6 +526,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     const sessionRes = await app.inject({
       method: 'GET',
       url: `/api/simulator/sessions/${paymentRef}`,
+      headers: { cookie: buyer.cookie },
     });
     expect(sessionRes.json<{ lastProviderEventId: string }>().lastProviderEventId).toBe(
       payload.provider_event_id,
@@ -516,6 +535,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     const triggerDupRes = await app.inject({
       method: 'POST',
       url: '/api/simulator/trigger',
+      headers: { cookie: buyer.cookie },
       payload: { paymentRef, action: 'duplicate' },
     });
     expect(triggerDupRes.statusCode).toBe(200);
@@ -545,6 +565,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     const failTrigger = await app.inject({
       method: 'POST',
       url: '/api/simulator/trigger',
+      headers: { cookie: buyer.cookie },
       payload: { paymentRef: failRef, action: 'failed' },
     });
     expect(failTrigger.statusCode).toBe(200);
@@ -570,6 +591,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     const expTrigger = await app.inject({
       method: 'POST',
       url: '/api/simulator/trigger',
+      headers: { cookie: buyer.cookie },
       payload: { paymentRef: expRef, action: 'expired' },
     });
     expect(expTrigger.statusCode).toBe(200);
@@ -579,7 +601,124 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     expect(seat1?.status).toBe('AVAILABLE');
   });
 
-  it('verifies Midtrans SHA-512 signature and stores composite idempotency key', async () => {
+  it('requires authentication and ownership on simulator session and trigger routes', async () => {
+    const buyerA = await createBuyerSession('sim-auth-a');
+    const buyerB = await createBuyerSession('sim-auth-b');
+    const fixture = await createHybridEvent();
+    const order = await reserveSeats(buyerA.cookie, fixture.event.id, [fixture.seats[0]!.id]);
+
+    const payRes = await app.inject({
+      method: 'POST',
+      url: `/api/orders/${order.orderId}/pay`,
+      headers: { cookie: buyerA.cookie },
+      payload: { contactName: 'Owner A', contactEmail: 'ownera@example.com' },
+    });
+    const { paymentRef } = payRes.json<{ paymentRef: string }>();
+
+    expect(
+      (await app.inject({ method: 'GET', url: `/api/simulator/sessions/${paymentRef}` })).statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/simulator/sessions/${paymentRef}`,
+          headers: { cookie: buyerB.cookie },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/simulator/trigger',
+          payload: { paymentRef, action: 'success' },
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/simulator/trigger',
+          headers: { cookie: buyerB.cookie },
+          payload: { paymentRef, action: 'success' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(paidHookCalls).toHaveLength(0);
+  });
+
+  it('returns 404 for inactive provider webhooks and refuses cross-provider order mutation', async () => {
+    const buyer = await createBuyerSession('cross-provider');
+    const fixture = await createHybridEvent();
+    const targetSeat = fixture.seats[0]!;
+    const order = await reserveSeats(buyer.cookie, fixture.event.id, [targetSeat.id]);
+
+    await app.inject({
+      method: 'POST',
+      url: `/api/orders/${order.orderId}/pay`,
+      headers: { cookie: buyer.cookie },
+      payload: { contactName: 'Sim Owner', contactEmail: 'simowner@example.com' },
+    });
+
+    const inactiveMidtrans = await app.inject({
+      method: 'POST',
+      url: '/api/webhooks/payment/midtrans',
+      payload: {},
+    });
+    expect(inactiveMidtrans.statusCode).toBe(404);
+
+    const inactiveSim = await midtransApp.inject({
+      method: 'POST',
+      url: '/api/webhooks/payment/simulator',
+      payload: {},
+    });
+    expect(inactiveSim.statusCode).toBe(404);
+
+    // Order is bound to simulator; a valid Midtrans webhook must be logged PROVIDER_MISMATCH and ignored.
+    const midtransAdapter = new MidtransSnapAdapter({ serverKey: TEST_MIDTRANS_SERVER_KEY });
+    const txId = `mt-mismatch-${crypto.randomUUID()}`;
+    const grossAmount = `${order.totalIdr}.00`;
+    const body = {
+      order_id: order.orderCode,
+      status_code: '200',
+      gross_amount: grossAmount,
+      transaction_id: txId,
+      transaction_status: 'settlement',
+      signature_key: signMidtrans(order.orderCode, '200', grossAmount),
+    };
+    const result = await processPaymentWebhook({
+      db,
+      provider: midtransAdapter,
+      headers: {},
+      rawBody: JSON.stringify(body),
+      parsedBody: body,
+      onOrderPaid: async (_tx, paidOrder) => {
+        paidHookCalls.push({ orderId: paidOrder.id, orderCode: paidOrder.orderCode });
+      },
+    });
+    expect(result.webhookStatus).toBe('PROVIDER_MISMATCH');
+    expect(result.orderStatus).toBe('PENDING');
+    expect(paidHookCalls).toHaveLength(0);
+
+    const [logRow] = await db
+      .select()
+      .from(paymentWebhookLogs)
+      .where(
+        and(
+          eq(paymentWebhookLogs.provider, 'midtrans'),
+          eq(paymentWebhookLogs.idempotencyKey, `${txId}:settlement`),
+        ),
+      );
+    expect(logRow?.resultStatus).toBe('PROVIDER_MISMATCH');
+
+    const [seatRow] = await db.select().from(seats).where(eq(seats.id, targetSeat.id));
+    expect(seatRow?.status).toBe('HELD');
+  });
+
+  it('verifies Midtrans SHA-512 signature, gross_amount, and stores composite idempotency key', async () => {
     const buyer = await createBuyerSession('midtrans');
     const fixture = await createHybridEvent();
     const targetSeat = fixture.seats[0]!;
@@ -599,7 +738,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
       fraud_status: 'accept',
       signature_key: 'f'.repeat(128),
     };
-    const tamperedRes = await app.inject({
+    const tamperedRes = await midtransApp.inject({
       method: 'POST',
       url: '/api/webhooks/payment/midtrans',
       payload: tamperedBody,
@@ -607,11 +746,35 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     expect(tamperedRes.statusCode).toBe(401);
     expect(paidHookCalls).toHaveLength(0);
 
+    // Mismatched amount with valid signature must log AMOUNT_MISMATCH without settling.
+    const wrongAmount = '1000.00';
+    const wrongAmountRes = await midtransApp.inject({
+      method: 'POST',
+      url: '/api/webhooks/payment/midtrans',
+      payload: {
+        order_id: order.orderCode,
+        status_code: statusCode,
+        gross_amount: wrongAmount,
+        transaction_id: `mt-amt-${crypto.randomUUID()}`,
+        transaction_status: 'settlement',
+        fraud_status: 'accept',
+        signature_key: signMidtrans(order.orderCode, statusCode, wrongAmount),
+      },
+    });
+    expect(wrongAmountRes.statusCode).toBe(200);
+    expect(wrongAmountRes.json()).toMatchObject({
+      ok: true,
+      idempotent: false,
+      webhookStatus: 'AMOUNT_MISMATCH',
+      orderStatus: 'PENDING',
+    });
+    expect(paidHookCalls).toHaveLength(0);
+
     const validBody = {
       ...tamperedBody,
       signature_key: validSignature,
     };
-    const validRes = await app.inject({
+    const validRes = await midtransApp.inject({
       method: 'POST',
       url: '/api/webhooks/payment/midtrans',
       payload: validBody,
@@ -625,7 +788,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
       .where(
         and(
           eq(paymentWebhookLogs.provider, 'midtrans'),
-          eq(paymentWebhookLogs.orderId, order.orderId),
+          eq(paymentWebhookLogs.idempotencyKey, `${txId}:settlement`),
         ),
       );
     expect(logRow?.idempotencyKey).toBe(`${txId}:settlement`);
@@ -635,7 +798,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     expect(paidHookCalls).toHaveLength(1);
 
     // Repeat same Midtrans notification -> idempotent 200.
-    const dupRes = await app.inject({
+    const dupRes = await midtransApp.inject({
       method: 'POST',
       url: '/api/webhooks/payment/midtrans',
       payload: validBody,
@@ -645,7 +808,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     expect(paidHookCalls).toHaveLength(1);
   });
 
-  it('builds Midtrans Snap createSession payload with Basic Auth and custom_expiry and maps webhook statuses', async () => {
+  it('builds Midtrans Snap createSession payload with Basic Auth, timeout signal, and custom_expiry and maps webhook statuses', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -677,6 +840,7 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
     expect(fetchMock).toHaveBeenCalledOnce();
     const [calledUrl, calledInit] = fetchMock.mock.calls[0]!;
     expect(calledUrl).toBe('https://app.sandbox.midtrans.com/snap/v1/transactions');
+    expect(calledInit?.signal).toBeInstanceOf(AbortSignal);
     const authHeader = (calledInit?.headers as Record<string, string>).Authorization;
     expect(authHeader).toBe(
       `Basic ${Buffer.from(`${TEST_MIDTRANS_SERVER_KEY}:`).toString('base64')}`,
@@ -704,23 +868,47 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
         signature_key: 'abc',
       }),
     ).toEqual({
-      idempotencyKey: 'TF-UNIT12345:capture:200',
+      idempotencyKey: 'TF-UNIT12345:capture:accept:200',
       orderCode: 'TF-UNIT12345',
       outcome: 'PAID',
       eventType: 'capture',
+      amountIdr: 525_000,
     });
 
-    expect(
+    const challengeParsed = adapter.parseWebhook({
+      order_id: 'TF-UNIT12345',
+      status_code: '200',
+      gross_amount: '525000.00',
+      transaction_id: 'tx-2',
+      transaction_status: 'capture',
+      fraud_status: 'challenge',
+      signature_key: 'abc',
+    });
+    expect(challengeParsed.outcome).toBe('IGNORED');
+    expect(challengeParsed.idempotencyKey).toBe('tx-2:capture:challenge');
+
+    const followUpAccept = adapter.parseWebhook({
+      order_id: 'TF-UNIT12345',
+      status_code: '200',
+      gross_amount: '525000.00',
+      transaction_id: 'tx-2',
+      transaction_status: 'capture',
+      fraud_status: 'accept',
+      signature_key: 'abc',
+    });
+    expect(followUpAccept.outcome).toBe('PAID');
+    expect(followUpAccept.idempotencyKey).toBe('tx-2:capture:accept');
+
+    expect(() =>
       adapter.parseWebhook({
         order_id: 'TF-UNIT12345',
         status_code: '200',
-        gross_amount: '525000.00',
-        transaction_id: 'tx-2',
-        transaction_status: 'capture',
-        fraud_status: 'challenge',
+        gross_amount: '525000.50',
+        transaction_id: 'tx-frac',
+        transaction_status: 'settlement',
         signature_key: 'abc',
-      }).outcome,
-    ).toBe('IGNORED');
+      }),
+    ).toThrow(PaymentError);
 
     expect(
       adapter.parseWebhook({
@@ -743,6 +931,77 @@ describe('2-Step Checkout, PaymentProvider Adapters & Idempotent Webhooks', () =
         signature_key: 'abc',
       }).outcome,
     ).toBe('FAILED');
+  });
+
+  it('returns the persisted session when a concurrent /pay call loses a createSession error race', async () => {
+    const buyer = await createBuyerSession('pay-race');
+    const fixture = await createHybridEvent();
+    const order = await reserveSeats(buyer.cookie, fixture.event.id, [fixture.seats[0]!.id]);
+
+    let callCount = 0;
+    let bothInCreateSession!: () => void;
+    const bothEnteredPromise = new Promise<void>((resolve) => {
+      bothInCreateSession = resolve;
+    });
+    let releaseSecond!: () => void;
+    const secondReady = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+
+    const racingProvider: PaymentProvider = {
+      name: 'simulator',
+      createSession: async (input) => {
+        callCount += 1;
+        if (callCount === 1) {
+          await bothEnteredPromise;
+          return {
+            paymentRef: `SIM-${input.orderCode}`,
+            paymentUrl: `http://localhost:3000/mock-pay/SIM-${input.orderCode}`,
+          };
+        }
+        bothInCreateSession();
+        await secondReady;
+        throw new PaymentError(502, 'PAYMENT_PROVIDER_ERROR', 'Simulated transient failure');
+      },
+      verifyWebhook: () => ({ valid: false }),
+      parseWebhook: () => {
+        throw new PaymentError(400, 'INVALID_WEBHOOK_PAYLOAD', 'Not used');
+      },
+    };
+
+    const raceApp = await buildApp({
+      db,
+      redis,
+      config: testConfig,
+      paymentProviders: { simulator: racingProvider },
+    });
+    await raceApp.ready();
+
+    try {
+      const firstPromise = raceApp.inject({
+        method: 'POST',
+        url: `/api/orders/${order.orderId}/pay`,
+        headers: { cookie: buyer.cookie },
+        payload: { contactName: 'Race Buyer', contactEmail: 'race@example.com' },
+      });
+      const secondPromise = raceApp.inject({
+        method: 'POST',
+        url: `/api/orders/${order.orderId}/pay`,
+        headers: { cookie: buyer.cookie },
+        payload: { contactName: 'Race Buyer', contactEmail: 'race@example.com' },
+      });
+
+      const firstRes = await firstPromise;
+      expect(firstRes.statusCode).toBe(200);
+      releaseSecond();
+
+      const secondRes = await secondPromise;
+      expect(secondRes.statusCode).toBe(200);
+      expect(secondRes.json()).toEqual(firstRes.json());
+      expect(callCount).toBe(2);
+    } finally {
+      await raceApp.close();
+    }
   });
 
   it('transitions late PAID webhook on EXPIRED order to LATE_PAYMENT_REVIEW, protects new holder, excludes revenue, and resolves offline', async () => {

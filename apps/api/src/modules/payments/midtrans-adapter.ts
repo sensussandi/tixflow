@@ -31,6 +31,19 @@ const midtransSessionResponseSchema = z.object({
   redirect_url: z.string().url(),
 });
 
+function parseGrossAmountIdr(raw: string): number | null {
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(raw.trim());
+  if (!match) {
+    return null;
+  }
+  const fraction = match[2];
+  if (fraction && !/^0+$/.test(fraction)) {
+    return null;
+  }
+  const value = Number(match[1]);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
 export class MidtransSnapAdapter implements PaymentProvider {
   public readonly name = 'midtrans' as const;
   private readonly serverKey: string;
@@ -76,6 +89,7 @@ export class MidtransSnapAdapter implements PaymentProvider {
           unit: 'minute',
         },
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
@@ -162,15 +176,30 @@ export class MidtransSnapAdapter implements PaymentProvider {
       );
     }
 
+    const amountIdr = parseGrossAmountIdr(data.gross_amount);
+    if (amountIdr === null) {
+      throw new PaymentError(
+        400,
+        'INVALID_GROSS_AMOUNT',
+        `Invalid Midtrans gross_amount "${data.gross_amount}"`,
+      );
+    }
+
+    // Include fraud_status on capture events so follow-up accept/deny updates are not deduped.
+    const statusSegment =
+      status === 'capture' && data.fraud_status
+        ? `${data.transaction_status}:${data.fraud_status}`
+        : data.transaction_status;
     const idempotencyKey = data.transaction_id
-      ? `${data.transaction_id}:${data.transaction_status}`
-      : `${data.order_id}:${data.transaction_status}:${data.status_code}`;
+      ? `${data.transaction_id}:${statusSegment}`
+      : `${data.order_id}:${statusSegment}:${data.status_code}`;
 
     return {
       idempotencyKey,
       orderCode: data.order_id,
       outcome,
       eventType: data.transaction_status,
+      amountIdr,
     };
   }
 }

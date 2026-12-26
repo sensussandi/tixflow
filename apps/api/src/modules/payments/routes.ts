@@ -233,14 +233,38 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRoutesOptions> = async (fa
         }
 
         // Call external payment gateway outside the DB transaction so row locks stay short.
-        const session = await activeProvider.createSession({
-          orderId: preCheck.orderId,
-          orderCode: preCheck.orderCode,
-          totalIdr: preCheck.totalIdr,
-          contactName: parsed.data.contactName,
-          contactEmail: parsed.data.contactEmail,
-          expiresAt: preCheck.expiresAt,
-        });
+        let session: { paymentRef: string; paymentUrl: string };
+        try {
+          session = await activeProvider.createSession({
+            orderId: preCheck.orderId,
+            orderCode: preCheck.orderCode,
+            totalIdr: preCheck.totalIdr,
+            contactName: parsed.data.contactName,
+            contactEmail: parsed.data.contactEmail,
+            expiresAt: preCheck.expiresAt,
+          });
+        } catch (error) {
+          // A concurrent /pay call may have already persisted a session while this request failed.
+          const [existing] = await db
+            .select({
+              paymentProvider: orders.paymentProvider,
+              paymentRef: orders.paymentRef,
+              paymentUrl: orders.paymentUrl,
+            })
+            .from(orders)
+            .where(eq(orders.id, preCheck.orderId))
+            .limit(1);
+
+          if (existing?.paymentProvider && existing.paymentRef && existing.paymentUrl) {
+            return reply.code(200).send({
+              orderId: preCheck.orderId,
+              paymentProvider: existing.paymentProvider,
+              paymentRef: existing.paymentRef,
+              paymentUrl: existing.paymentUrl,
+            });
+          }
+          throw error;
+        }
 
         const persisted = await db.transaction(async (tx) => {
           const [lockedOrder] = await tx
@@ -320,119 +344,133 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRoutesOptions> = async (fa
     },
   );
 
-  fastify.get('/api/simulator/sessions/:paymentRef', async (request, reply) => {
-    if (appConfig.paymentProvider !== 'simulator') {
-      return reply.code(404).send({ error: 'Payment simulator is disabled' });
-    }
-
-    const params = paymentRefParamSchema.safeParse(request.params);
-    if (!params.success) {
-      return reply.code(400).send({ error: 'Invalid paymentRef' });
-    }
-
-    const [order] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.paymentRef, params.data.paymentRef))
-      .limit(1);
-
-    if (!order) {
-      return reply.code(404).send({ error: 'Payment session not found' });
-    }
-
-    const lastLog = await getLatestSimulatorLog(db, order.id);
-
-    return reply.code(200).send({
-      orderId: order.id,
-      orderCode: order.orderCode,
-      totalIdr: order.totalIdr,
-      status: order.status,
-      expiresAt: order.expiresAt.toISOString(),
-      contactName: order.contactName,
-      contactEmail: order.contactEmail,
-      paymentRef: order.paymentRef,
-      lastProviderEventId: lastLog?.idempotencyKey ?? null,
-    });
-  });
-
-  fastify.post('/api/simulator/trigger', async (request, reply) => {
-    if (appConfig.paymentProvider !== 'simulator') {
-      return reply.code(404).send({ error: 'Payment simulator is disabled' });
-    }
-
-    const parsed = simulatorTriggerSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({
-        error: 'Validation failed',
-        details: parsed.error.flatten(),
-      });
-    }
-
-    const [order] = await db
-      .select()
-      .from(orders)
-      .where(eq(orders.paymentRef, parsed.data.paymentRef))
-      .limit(1);
-
-    if (!order) {
-      return reply.code(404).send({ error: 'Payment session not found' });
-    }
-
-    let providerEventId: string;
-    let eventType: string;
-    let outcome: 'PAID' | 'FAILED' | 'EXPIRED';
-
-    if (parsed.data.action === 'duplicate') {
-      const lastLog = await getLatestSimulatorLog(db, order.id);
-      const resolvedId = parsed.data.providerEventId ?? lastLog?.idempotencyKey;
-      if (!resolvedId) {
-        return reply.code(409).send({
-          code: 'NO_PREVIOUS_WEBHOOK',
-          message: 'No previous webhook event exists to duplicate',
-        });
+  fastify.get(
+    '/api/simulator/sessions/:paymentRef',
+    { preHandler: [fastify.requireAuth] },
+    async (request, reply) => {
+      if (appConfig.paymentProvider !== 'simulator') {
+        return reply.code(404).send({ error: 'Payment simulator is disabled' });
       }
-      providerEventId = resolvedId;
-      eventType = lastLog?.eventType ?? 'payment.succeeded';
-      const lastOutcome = (lastLog?.payloadJson as { outcome?: unknown } | null)?.outcome;
-      outcome =
-        lastOutcome === 'FAILED' || lastOutcome === 'EXPIRED' ? lastOutcome : 'PAID';
-    } else {
-      providerEventId = parsed.data.providerEventId ?? `sim-evt-${crypto.randomUUID()}`;
-      eventType = ACTION_MAP[parsed.data.action].eventType;
-      outcome = ACTION_MAP[parsed.data.action].outcome;
-    }
 
-    const payload = {
-      provider_event_id: providerEventId,
-      order_code: order.orderCode,
-      event_type: eventType,
-      outcome,
-    };
-    const rawBody = JSON.stringify(payload);
-    const signature = simulatorAdapter.signPayload(rawBody);
+      const params = paymentRefParamSchema.safeParse(request.params);
+      if (!params.success) {
+        return reply.code(400).send({ error: 'Invalid paymentRef' });
+      }
 
-    try {
-      const result = await processPaymentWebhook({
-        db,
-        provider: providers.simulator,
-        headers: { 'x-simulator-signature': signature },
-        rawBody,
-        parsedBody: payload,
-        onSeatUpdate,
-        onOrderPaid,
-        onError: (err) => request.log.error(err),
-      });
+      const [order] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.paymentRef, params.data.paymentRef))
+        .limit(1);
+
+      if (!order) {
+        return reply.code(404).send({ error: 'Payment session not found' });
+      }
+      if (order.userId !== request.user!.id) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+
+      const lastLog = await getLatestSimulatorLog(db, order.id);
 
       return reply.code(200).send({
-        webhookStatus: result.webhookStatus,
-        idempotent: result.idempotent,
-        orderStatus: result.orderStatus,
-        providerEventId: result.providerEventId,
+        orderId: order.id,
+        orderCode: order.orderCode,
+        totalIdr: order.totalIdr,
+        status: order.status,
+        expiresAt: order.expiresAt.toISOString(),
+        contactName: order.contactName,
+        contactEmail: order.contactEmail,
+        paymentRef: order.paymentRef,
+        lastProviderEventId: lastLog?.idempotencyKey ?? null,
       });
-    } catch (error) {
-      return handlePaymentError(reply, error);
-    }
-  });
+    },
+  );
+
+  fastify.post(
+    '/api/simulator/trigger',
+    { preHandler: [fastify.requireAuth] },
+    async (request, reply) => {
+      if (appConfig.paymentProvider !== 'simulator') {
+        return reply.code(404).send({ error: 'Payment simulator is disabled' });
+      }
+
+      const parsed = simulatorTriggerSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({
+          error: 'Validation failed',
+          details: parsed.error.flatten(),
+        });
+      }
+
+      const [order] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.paymentRef, parsed.data.paymentRef))
+        .limit(1);
+
+      if (!order) {
+        return reply.code(404).send({ error: 'Payment session not found' });
+      }
+      if (order.userId !== request.user!.id) {
+        return reply.code(403).send({ error: 'Forbidden' });
+      }
+
+      let providerEventId: string;
+      let eventType: string;
+      let outcome: 'PAID' | 'FAILED' | 'EXPIRED';
+
+      if (parsed.data.action === 'duplicate') {
+        const lastLog = await getLatestSimulatorLog(db, order.id);
+        const resolvedId = parsed.data.providerEventId ?? lastLog?.idempotencyKey;
+        if (!resolvedId) {
+          return reply.code(409).send({
+            code: 'NO_PREVIOUS_WEBHOOK',
+            message: 'No previous webhook event exists to duplicate',
+          });
+        }
+        providerEventId = resolvedId;
+        eventType = lastLog?.eventType ?? 'payment.succeeded';
+        const lastOutcome = (lastLog?.payloadJson as { outcome?: unknown } | null)?.outcome;
+        outcome =
+          lastOutcome === 'FAILED' || lastOutcome === 'EXPIRED' ? lastOutcome : 'PAID';
+      } else {
+        providerEventId = parsed.data.providerEventId ?? `sim-evt-${crypto.randomUUID()}`;
+        eventType = ACTION_MAP[parsed.data.action].eventType;
+        outcome = ACTION_MAP[parsed.data.action].outcome;
+      }
+
+      const payload = {
+        provider_event_id: providerEventId,
+        order_code: order.orderCode,
+        event_type: eventType,
+        outcome,
+      };
+      const rawBody = JSON.stringify(payload);
+      const signature = simulatorAdapter.signPayload(rawBody);
+
+      try {
+        const result = await processPaymentWebhook({
+          db,
+          provider: providers.simulator,
+          headers: { 'x-simulator-signature': signature },
+          rawBody,
+          parsedBody: payload,
+          onSeatUpdate,
+          onOrderPaid,
+          onError: (err) => request.log.error(err),
+        });
+
+        return reply.code(200).send({
+          webhookStatus: result.webhookStatus,
+          idempotent: result.idempotent,
+          orderStatus: result.orderStatus,
+          providerEventId: result.providerEventId,
+        });
+      } catch (error) {
+        return handlePaymentError(reply, error);
+      }
+    },
+  );
 
   // Scope raw JSON body capture strictly to webhooks so other routes keep default parsing.
   await fastify.register(async (webhookScope) => {
@@ -459,7 +497,7 @@ export const paymentRoutes: FastifyPluginAsync<PaymentRoutesOptions> = async (fa
     webhookScope.post('/api/webhooks/payment/:provider', async (request, reply) => {
       const rawProvider = (request.params as { provider?: string }).provider;
       const providerResult = paymentProviderSchema.safeParse(rawProvider);
-      if (!providerResult.success) {
+      if (!providerResult.success || providerResult.data !== appConfig.paymentProvider) {
         return reply.code(404).send({ error: 'Unknown payment provider' });
       }
 

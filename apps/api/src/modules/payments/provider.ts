@@ -26,6 +26,7 @@ export interface ParsedPaymentWebhook {
   orderCode: string;
   outcome: WebhookOutcome;
   eventType: string;
+  amountIdr?: number;
 }
 
 export interface PaymentProvider {
