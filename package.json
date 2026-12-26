@@ -6,11 +6,16 @@
     "node": ">=20"
   },
   "scripts": {
+    "dev": "pnpm --filter @tixflow/api --filter @tixflow/web --parallel dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:e2e": "playwright test",
     "typecheck": "pnpm -r typecheck",
     "db:generate": "pnpm --filter @tixflow/api db:generate",
     "db:migrate": "pnpm --filter @tixflow/api db:migrate",
     "db:seed": "pnpm --filter @tixflow/api db:seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
