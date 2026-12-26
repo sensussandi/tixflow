@@ -64,7 +64,11 @@ export const eventRoutes: FastifyPluginAsync<EventRoutesOptions> = async (fastif
       });
     }
 
-    const items = await listPublicEvents(db, parsed.data);
+    const items = await listPublicEvents(db, {
+      ...parsed.data,
+      sort: parsed.data.sort ?? 'date',
+      status: parsed.data.status ?? 'active',
+    });
     return reply.code(200).send({ events: items });
   });
 
