@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://tixflow-taupe.vercel.app"><img src="https://img.shields.io/badge/Live_Demo-tixflow--taupe.vercel.app-D93829?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" /></a>
+  <a href="https://tixflow-psi.vercel.app/api/health"><img src="https://img.shields.io/badge/API_Health-Online-15803D?style=for-the-badge&logo=fastify&logoColor=white" alt="API Health" /></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Status-Portfolio_Project-141413?style=flat-square" alt="Portfolio Project" />
   <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Next.js-15-141413?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
@@ -327,20 +332,17 @@ docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
 
 ## Deployment (100% Free Forever, No Credit Card)
 
-Deploy TixFlow using a completely free, no-credit-card stack (**Vercel** + **Hugging Face Spaces Docker** + **Neon** + **Upstash**):
+TixFlow is deployed on a 100% free, no-credit-card stack (**Vercel** for both Frontend & Serverless API + **Neon** PostgreSQL + **Upstash** Redis):
 
-1. **PostgreSQL 16 ([Neon](https://console.neon.tech)):**
-   - Sign in with GitHub -> create a `tixflow` database -> copy the `postgresql://...?sslmode=require` connection string for `DATABASE_URL`.
-2. **Redis 7 ([Upstash](https://console.upstash.com)):**
-   - Sign in with GitHub -> **Create Database** (Redis) -> copy the `rediss://...` TLS URL for `REDIS_URL`.
-3. **Backend API ([Hugging Face Spaces](https://huggingface.co/new-space) — Docker SDK, Free Forever 2 vCPU / 16 GB RAM):**
-   - Create a new **Public** Space named `tixflow-api` with SDK **Docker (Blank)** and Hardware **CPU basic (Free)**.
-   - Add a `Dockerfile` in the Space that builds `apps/api` from `https://github.com/sensussandi/tixflow.git` on port `7860` (see [`apps/api/Dockerfile`](apps/api/Dockerfile)).
-   - In **Settings -> Variables and secrets**, set `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `QR_SIGNING_SECRET`, `SIMULATOR_WEBHOOK_SECRET` as Secrets, and `NODE_ENV=production`, `PORT=7860`, `COOKIE_SAME_SITE=none`, `ENABLE_DEMO_AUTH=true`, `DEMO_AUTH_RATE_LIMIT_MAX=30`, `PAYMENT_PROVIDER=simulator`, `WEB_ORIGIN` as Variables.
-   - Public API endpoint: `https://<hf-username>-tixflow-api.hf.space` (health check at `/api/health`).
-4. **Frontend Web ([Vercel](https://vercel.com/new)):**
-   - Import `sensussandi/tixflow`, set **Root Directory** to `apps/web`, and set `NEXT_PUBLIC_API_URL` to your Hugging Face Space URL.
-   - Once deployed, update `WEB_ORIGIN` in the Space settings to your Vercel URL.
+- **Live Web App:** https://tixflow-taupe.vercel.app
+- **Live API Health:** https://tixflow-psi.vercel.app/api/health
+
+To deploy your own instance:
+
+1. **PostgreSQL 16 ([Neon](https://console.neon.tech)):** Create a `tixflow` database, copy the `postgresql://...?sslmode=require` connection string, and run `DATABASE_URL=... pnpm db:migrate && pnpm db:seed`.
+2. **Redis 7 ([Upstash](https://console.upstash.com) or Vercel Redis):** Create a free Redis database and copy the `rediss://...` TLS URL for `REDIS_URL`.
+3. **Backend API ([Vercel](https://vercel.com/new)):** Import `sensussandi/tixflow` with **Root Directory** = `apps/api` (uses [`apps/api/vercel.json`](apps/api/vercel.json) and [`apps/api/api/index.mjs`](apps/api/api/index.mjs)). Add `DATABASE_URL`, `REDIS_URL`, `NODE_ENV=production`, `COOKIE_SAME_SITE=none`, `ENABLE_DEMO_AUTH=true`, `DEMO_AUTH_RATE_LIMIT_MAX=30`, `PAYMENT_PROVIDER=simulator`, strong `JWT_SECRET`/`QR_SIGNING_SECRET`/`SIMULATOR_WEBHOOK_SECRET`, and `WEB_ORIGIN`.
+4. **Frontend Web ([Vercel](https://vercel.com/new)):** Import `sensussandi/tixflow` with **Root Directory** = `apps/web` (uses [`apps/web/vercel.json`](apps/web/vercel.json)) and set `NEXT_PUBLIC_API_URL` to your deployed API URL. Then update `WEB_ORIGIN` on the API project to match your frontend URL and redeploy.
 
 ---
 
