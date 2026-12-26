@@ -42,6 +42,7 @@
 - [2-Minute Demo Walkthrough](#2-minute-demo-walkthrough)
 - [Testing & Benchmark](#testing--benchmark)
 - [Engineering Trade-offs](#engineering-trade-offs)
+- [Deployment](#deployment-100-free-forever-no-credit-card)
 - [Roadmap](#roadmap)
 - [Documentation](#documentation)
 - [Author & Contact](#author--contact)
@@ -274,7 +275,7 @@ All configuration keys are documented in [`.env.example`](.env.example). Never c
 
 ## 2-Minute Demo Walkthrough
 
-1. Open `http://localhost:3000` and click **Demo Buyer** in the navbar (creates an isolated ephemeral buyer session).
+1. Open **[tixflow-taupe.vercel.app](https://tixflow-taupe.vercel.app)** (or `http://localhost:3000` locally) and click **Demo Buyer** in the navbar (creates an isolated ephemeral buyer session).
 2. Open **Aurora Symphony Night** (`/events/aurora-symphony-night-2027`), select 1 available seat on the seat map, add 1 **Festival Standing** ticket, and click **Lanjut ke Checkout**. *(Tip: open the same event in an incognito window beforehand to watch the seat switch to `HELD` in real time via SSE.)*
 3. On `/checkout/:orderId`, inspect the server-synced 10-minute countdown, confirm contact details, and click **Bayar Sekarang**.
 4. On `/mock-pay/:paymentRef`, click **Simulate Success** (`PAID`, `idempotent: false`). Immediately click **Trigger Duplicate Webhook** to verify HTTP `200`, `DUPLICATE`, and `idempotent: true` with zero duplicate tickets created.
@@ -313,7 +314,7 @@ docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
   run -e BASE_URL=http://host.docker.internal:4000 - < loadtests/war-tiket.js
 ```
 
-**Latest verification summary:** All 70 unit/integration tests, TypeScript checks, Playwright E2E, and k6 zero-overselling invariants (`20 x 201`, `0` oversold) passed. Full dated run tables and latency breakdowns are archived in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+**Latest verification summary:** All 70 unit/integration tests, TypeScript checks, local Playwright E2E, k6 zero-overselling invariants (`20 x 201`, `0` oversold), and a full live production browser QA pass across all 10 routes on `https://tixflow-taupe.vercel.app` (`0` page errors, `0` 5xx responses) passed. Full dated run tables and latency breakdowns are archived in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 > [!NOTE]
 > **Windows / Docker Desktop Compatibility Note:** When running `grafana/k6` inside Docker Desktop on Windows against `host.docker.internal`, the VM network bridge can refuse a small fraction of simultaneous TCP SYN dials at `t=0`. That behavior is specific to the Windows Docker Desktop bridge environment; run native `k6` directly on the host for clean 500/500 connection bursts (details in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)).
