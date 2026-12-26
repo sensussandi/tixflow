@@ -241,6 +241,7 @@ export async function reserveOrder(
       .from(seats)
       .where(
         and(
+          eq(seats.eventId, input.eventId),
           inArray(seats.id, sortedSeatIds),
           eq(seats.status, 'HELD'),
           lte(seats.heldUntil, sql`now()`),
@@ -404,7 +405,7 @@ export async function reserveOrder(
 
         if (shortQuotaTierIds.length > 0) {
           const expiredQuotaOrders = await tx
-            .select({ id: orders.id })
+            .selectDistinct({ id: orders.id })
             .from(orders)
             .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
             .where(
@@ -415,7 +416,9 @@ export async function reserveOrder(
                 isNull(orderItems.seatId),
                 inArray(orderItems.tierId, shortQuotaTierIds),
               ),
-            );
+            )
+            .orderBy(asc(orders.id))
+            .limit(20);
           const unattempted = expiredQuotaOrders
             .map((o) => o.id)
             .filter((id) => !attemptedLazyExpireIds.has(id));
@@ -536,7 +539,7 @@ export async function reserveOrder(
               ? await tx
                   .update(ticketTiers)
                   .set({
-                    availableQuota: sql`(SELECT count(*)::int FROM ${seats} WHERE ${seats.tierId} = ${tierId} AND (${seats.status} = 'AVAILABLE' OR (${seats.status} = 'HELD' AND (${seats.heldUntil} IS NULL OR ${seats.heldUntil} <= ${serverNow.toISOString()}::timestamptz))))`,
+                    availableQuota: sql`(SELECT count(*)::int FROM ${seats} WHERE ${seats.tierId} = ${tierId} AND (${seats.status} = 'AVAILABLE' OR (${seats.status} = 'HELD' AND ${seats.heldByOrderId} IS NULL AND (${seats.heldUntil} IS NULL OR ${seats.heldUntil} <= ${serverNow.toISOString()}::timestamptz))))`,
                   })
                   .where(eq(ticketTiers.id, tierId))
                   .returning({ id: ticketTiers.id, availableQuota: ticketTiers.availableQuota })
@@ -647,38 +650,60 @@ export async function cancelOrder(
   orderId: string,
   onSeatUpdate?: OnSeatUpdate,
 ): Promise<{ orderId: string; orderCode: string; status: 'CANCELLED' }> {
-  const committed = await db.transaction(async (tx) => {
-    const [lockedOrder] = await tx
-      .select({
-        id: orders.id,
-        orderCode: orders.orderCode,
-        userId: orders.userId,
-        eventId: orders.eventId,
-        status: orders.status,
-      })
-      .from(orders)
-      .where(eq(orders.id, orderId))
-      .for('update');
+  let committed:
+    | { orderId: string; orderCode: string; payload: SeatUpdatePayload }
+    | undefined;
 
-    if (!lockedOrder) {
-      throw new OrderError(404, 'ORDER_NOT_FOUND', 'Order not found');
-    }
-    if (lockedOrder.userId !== userId) {
-      throw new OrderError(403, 'FORBIDDEN', 'Forbidden');
-    }
-    if (lockedOrder.status !== 'PENDING') {
-      throw new OrderError(409, 'ORDER_NOT_CANCELLABLE', 'Only PENDING orders can be cancelled');
-    }
+  for (let attempt = 0; attempt < MAX_RESERVE_ATTEMPTS; attempt += 1) {
+    try {
+      committed = await db.transaction(async (tx) => {
+        const [lockedOrder] = await tx
+          .select({
+            id: orders.id,
+            orderCode: orders.orderCode,
+            userId: orders.userId,
+            eventId: orders.eventId,
+            status: orders.status,
+          })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .for('update');
 
-    const serverNow = await getDbNow(tx);
-    const payload = await releasePendingOrderInTx(tx, lockedOrder, 'CANCELLED', serverNow);
+        if (!lockedOrder) {
+          throw new OrderError(404, 'ORDER_NOT_FOUND', 'Order not found');
+        }
+        if (lockedOrder.userId !== userId) {
+          throw new OrderError(403, 'FORBIDDEN', 'Forbidden');
+        }
+        if (lockedOrder.status !== 'PENDING') {
+          throw new OrderError(409, 'ORDER_NOT_CANCELLABLE', 'Only PENDING orders can be cancelled');
+        }
 
-    return {
-      orderId: lockedOrder.id,
-      orderCode: lockedOrder.orderCode,
-      payload,
-    };
-  });
+        const serverNow = await getDbNow(tx);
+        const payload = await releasePendingOrderInTx(tx, lockedOrder, 'CANCELLED', serverNow);
+
+        return {
+          orderId: lockedOrder.id,
+          orderCode: lockedOrder.orderCode,
+          payload,
+        };
+      });
+      break;
+    } catch (error) {
+      if (error instanceof OrderError) {
+        throw error;
+      }
+      if (extractPgError(error).code === '40P01' && attempt + 1 < MAX_RESERVE_ATTEMPTS) {
+        await delayDeadlockRetry();
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  if (!committed) {
+    throw new OrderError(409, 'RESERVATION_CONFLICT', 'Unable to cancel order, please retry');
+  }
 
   if (committed.payload.seats.length > 0 || committed.payload.tiers.length > 0) {
     await notifySeatUpdate(onSeatUpdate, committed.payload);

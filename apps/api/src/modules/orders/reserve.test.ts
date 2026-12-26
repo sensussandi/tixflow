@@ -670,15 +670,32 @@ describe('Atomic reservation engine & auto-release expiry worker', () => {
     });
     expect(missingEventRes.statusCode).toBe(404);
 
-    // Orphaned HELD seat with no order ID should still be reclaimable with exact tier quota.
-    const orphanFixture = await createHybridEvent();
+    // Orphaned HELD seat with no order ID should not double-count un-swept expired orders.
+    const orphanFixture = await createHybridEvent({ festivalQuota: 2 });
     const orphanSeat = orphanFixture.seats[0]!;
+    const expiredOrderSeat = orphanFixture.seats[2]!;
+    const expHolder = await createBuyerSession('orphan-exp');
+    const expOrderRes = await app.inject({
+      method: 'POST',
+      url: '/api/orders/reserve',
+      headers: { cookie: expHolder.cookie },
+      payload: {
+        eventId: orphanFixture.event.id,
+        seatIds: [expiredOrderSeat.id],
+      },
+    });
+    expect(expOrderRes.statusCode).toBe(201);
+    const expOrderId = expOrderRes.json<{ orderId: string }>().orderId;
+    const past = new Date(Date.now() - 60_000);
+    await db.update(orders).set({ expiresAt: past }).where(eq(orders.id, expOrderId));
+    await db.update(seats).set({ heldUntil: past }).where(eq(seats.id, expiredOrderSeat.id));
+
     await db
       .update(seats)
       .set({
         status: 'HELD',
         heldByOrderId: null,
-        heldUntil: new Date(Date.now() - 60_000),
+        heldUntil: past,
       })
       .where(eq(seats.id, orphanSeat.id));
 
@@ -696,7 +713,14 @@ describe('Atomic reservation engine & auto-release expiry worker', () => {
       .select()
       .from(ticketTiers)
       .where(eq(ticketTiers.id, orphanFixture.vipTier.id));
-    expect(vipAfterReclaim?.availableQuota).toBe(7);
+    expect(vipAfterReclaim?.availableQuota).toBe(6);
+
+    await sweepExpiredOrders(db);
+    const [vipAfterSweep] = await db
+      .select()
+      .from(ticketTiers)
+      .where(eq(ticketTiers.id, orphanFixture.vipTier.id));
+    expect(vipAfterSweep?.availableQuota).toBe(7);
 
     // Per-buyer rate limit allows 20 calls/min and returns 429 on the 21st call.
     const spamBuyer = await createBuyerSession('ratelimit');
@@ -722,5 +746,47 @@ describe('Atomic reservation engine & auto-release expiry worker', () => {
     }
     expect(lastStatus).toBe(429);
     expect(Number(retryAfter)).toBeGreaterThan(0);
+  });
+
+  it('lazily expires QUOTA-only orders via in-transaction shortQuotaTierIds path', async () => {
+    const fixture = await createHybridEvent({ festivalQuota: 2 });
+    const buyerA = await createBuyerSession('quota-exp-a');
+    const buyerB = await createBuyerSession('quota-exp-b');
+
+    const firstRes = await app.inject({
+      method: 'POST',
+      url: '/api/orders/reserve',
+      headers: { cookie: buyerA.cookie },
+      payload: {
+        eventId: fixture.event.id,
+        quotaItems: [{ tierId: fixture.festivalTier.id, quantity: 2 }],
+      },
+    });
+    expect(firstRes.statusCode).toBe(201);
+    const firstOrderId = firstRes.json<{ orderId: string }>().orderId;
+
+    await db
+      .update(orders)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(orders.id, firstOrderId));
+
+    const secondRes = await app.inject({
+      method: 'POST',
+      url: '/api/orders/reserve',
+      headers: { cookie: buyerB.cookie },
+      payload: {
+        eventId: fixture.event.id,
+        quotaItems: [{ tierId: fixture.festivalTier.id, quantity: 2 }],
+      },
+    });
+    expect(secondRes.statusCode).toBe(201);
+
+    const [firstOrderRow] = await db.select().from(orders).where(eq(orders.id, firstOrderId));
+    expect(firstOrderRow?.status).toBe('EXPIRED');
+    const [festRow] = await db
+      .select()
+      .from(ticketTiers)
+      .where(eq(ticketTiers.id, fixture.festivalTier.id));
+    expect(festRow?.availableQuota).toBe(0);
   });
 });
