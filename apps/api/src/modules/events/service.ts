@@ -932,7 +932,9 @@ export async function updateOrganizerEvent(
       const existingTiers = await tx
         .select()
         .from(ticketTiers)
-        .where(eq(ticketTiers.eventId, existingEvent.id));
+        .where(eq(ticketTiers.eventId, existingEvent.id))
+        .orderBy(asc(ticketTiers.id))
+        .for('update');
       const stats = await fetchStatsBundle(tx, [existingEvent.id]);
 
       const metricsByTierId = new Map(
@@ -1117,7 +1119,7 @@ export async function updateOrganizerEvent(
                 name: incoming.name,
                 priceIdr: incoming.priceIdr,
                 totalQuota: nextTotalQuota,
-                availableQuota: nextAvailableQuota,
+                availableQuota: sql`${ticketTiers.availableQuota} + ${delta}`,
                 isActive: incoming.isActive,
                 sortOrder: incoming.sortOrder,
               })

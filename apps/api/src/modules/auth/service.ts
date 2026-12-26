@@ -141,10 +141,36 @@ export async function getUserById(db: Database, id: string): Promise<AuthUser | 
   return user ? toPublicUser(user) : null;
 }
 
+export async function enforceDemoAuthRateLimit(
+  redis: Redis,
+  ip: string,
+  maxAttempts: number,
+): Promise<void> {
+  if (maxAttempts <= 0) {
+    return;
+  }
+  const key = `rl:auth:demo:${ip || 'unknown'}`;
+  const result = (await redis.eval(
+    RATE_LIMIT_LUA,
+    1,
+    key,
+    LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+  )) as [number | string, number | string];
+
+  const count = Number(result[0]);
+  const ttl = Number(result[1]);
+  if (count > maxAttempts) {
+    throw new AuthError(
+      429,
+      'Too many demo authentication requests. Please try again later.',
+      ttl > 0 ? ttl : LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    );
+  }
+}
+
 export async function createDemoBuyer(db: Database): Promise<AuthUser> {
   const suffix = crypto.randomUUID();
-  const randomPassword = crypto.randomBytes(24).toString('hex');
-  const passwordHash = await bcrypt.hash(randomPassword, BCRYPT_ROUNDS);
+  const passwordHash = await getDummyPasswordHash();
 
   const [created] = await db
     .insert(users)

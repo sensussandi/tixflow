@@ -352,4 +352,49 @@ describe('Auth routes, RBAC, and demo auth', () => {
 
     await app.close();
   });
+
+  it('sets SameSite=None and Secure cookie attributes when cookieSameSite is none', async () => {
+    const app = await buildApp({
+      db,
+      redis,
+      config: makeTestConfig({ enableDemoAuth: true, cookieSameSite: 'none', demoAuthRateLimitMax: 0 }),
+    });
+    await app.ready();
+
+    const res = await app.inject({ method: 'POST', url: '/api/auth/demo/buyer' });
+    expect(res.statusCode).toBe(201);
+    createdUserIds.push(res.json<{ user: { id: string } }>().user.id);
+
+    const setCookie = Array.isArray(res.headers['set-cookie'])
+      ? res.headers['set-cookie'].join('; ')
+      : String(res.headers['set-cookie'] ?? '');
+    expect(setCookie).toMatch(/SameSite=None/i);
+    expect(setCookie).toMatch(/;\s*Secure/i);
+
+    await app.close();
+  });
+
+  it('rate limits demo auth endpoints when demoAuthRateLimitMax is exceeded', async () => {
+    await redis.del('rl:auth:demo:127.0.0.1');
+    const app = await buildApp({
+      db,
+      redis,
+      config: makeTestConfig({ enableDemoAuth: true, demoAuthRateLimitMax: 2 }),
+    });
+    await app.ready();
+
+    const r1 = await app.inject({ method: 'POST', url: '/api/auth/demo/buyer' });
+    expect(r1.statusCode).toBe(201);
+    createdUserIds.push(r1.json<{ user: { id: string } }>().user.id);
+
+    const r2 = await app.inject({ method: 'POST', url: '/api/auth/demo/organizer' });
+    expect(r2.statusCode).toBe(200);
+
+    const r3 = await app.inject({ method: 'POST', url: '/api/auth/demo/buyer' });
+    expect(r3.statusCode).toBe(429);
+    expect(r3.headers['retry-after']).toBeDefined();
+
+    await redis.del('rl:auth:demo:127.0.0.1');
+    await app.close();
+  });
 });

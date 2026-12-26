@@ -236,6 +236,8 @@ All configuration keys are documented in [`.env.example`](.env.example). Never c
 | `JWT_SECRET` | `change-me-in-production-min-32-chars-secret` | Signing key for HTTP-only session JWTs (must be changed in prod) |
 | `QR_SIGNING_SECRET` | `change-me-qr-signing-secret-min-32-chars` | HMAC-SHA256 signing key for QR ticket payloads (must be changed in prod) |
 | `ENABLE_DEMO_AUTH` | `true` | Enables 1-click Demo Buyer & Demo Organizer buttons (`403` when `false`) |
+| `DEMO_AUTH_RATE_LIMIT_MAX` | `30` | Max demo auth requests per 60s per IP (`0` disables limit for local load tests) |
+| `COOKIE_SAME_SITE` | `lax` | Cookie `SameSite` policy (`lax` for same-site/localhost, `none` for cross-domain deploy; forces `Secure`) |
 | `PAYMENT_PROVIDER` | `simulator` | Active payment adapter (`simulator` or `midtrans`) |
 | `SIMULATOR_WEBHOOK_SECRET` | `dev-simulator-webhook-secret` | HMAC-SHA256 secret for simulator webhooks |
 | `MIDTRANS_SERVER_KEY` | *(empty)* | Required when `PAYMENT_PROVIDER=midtrans` |
@@ -306,7 +308,7 @@ docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
   run -e BASE_URL=http://host.docker.internal:4000 - < loadtests/war-tiket.js
 ```
 
-**Latest verification summary:** All 68 unit/integration tests, TypeScript checks, Playwright E2E, and k6 zero-overselling invariants (`20 x 201`, `0` oversold) passed. Full dated run tables and latency breakdowns are archived in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+**Latest verification summary:** All 70 unit/integration tests, TypeScript checks, Playwright E2E, and k6 zero-overselling invariants (`20 x 201`, `0` oversold) passed. Full dated run tables and latency breakdowns are archived in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 > [!NOTE]
 > **Windows / Docker Desktop Compatibility Note:** When running `grafana/k6` inside Docker Desktop on Windows against `host.docker.internal`, the VM network bridge can refuse a small fraction of simultaneous TCP SYN dials at `t=0`. That behavior is specific to the Windows Docker Desktop bridge environment; run native `k6` directly on the host for clean 500/500 connection bursts (details in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)).
@@ -323,12 +325,26 @@ docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
 
 ---
 
+## Deployment (Vercel + Render)
+
+The repository includes production-ready deployment manifests ([`render.yaml`](render.yaml) and [`apps/api/Dockerfile`](apps/api/Dockerfile)):
+
+1. **Backend API + PostgreSQL + Redis (Render Blueprint):**
+   - Go to [Render Dashboard](https://dashboard.render.com) -> **New +** -> **Blueprint** -> select `sensussandi/tixflow`.
+   - Render provisions `tixflow-db` (PostgreSQL), `tixflow-redis` (Redis), and `tixflow-api` (runs migrations + seed automatically on startup, sets `COOKIE_SAME_SITE=none`, and generates production secrets).
+2. **Frontend Web (Vercel):**
+   - Go to [Vercel](https://vercel.com/new) -> import `sensussandi/tixflow`, set **Root Directory** to `apps/web`, and set `NEXT_PUBLIC_API_URL` to your Render API URL (e.g. `https://tixflow-api.onrender.com`).
+3. **Link CORS:**
+   - Copy your deployed Vercel URL into `WEB_ORIGIN` on the `tixflow-api` Render service and redeploy.
+
+---
+
 ## Roadmap
 
 - Virtual waiting room / queue for high-demand ticket drops.
 - Multi-tenant organizer workspaces with split payouts and promo/voucher engine.
 - Automated refund & ticket transfer workflows.
-- `FOR UPDATE` row-locking and rate-limiting specifically on **Organizer event/quota edit endpoints** (`PATCH /api/organizer/events/:id`) during live ticket drops, plus rate-limiting on demo auth endpoints for public deployments. *(Buyer login, reservation, and gate check-in endpoints are already rate-limited via Redis Lua scripts.)*
+- Scheduled 24-hour public demo data reset job.
 
 ---
 

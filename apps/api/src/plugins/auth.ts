@@ -36,8 +36,8 @@ function getSecretKey(appConfig: AppConfig): Uint8Array {
 export function getAuthCookieOptions(appConfig: AppConfig) {
   return {
     httpOnly: true,
-    secure: appConfig.nodeEnv === 'production',
-    sameSite: 'lax' as const,
+    secure: appConfig.nodeEnv === 'production' || appConfig.cookieSameSite === 'none',
+    sameSite: appConfig.cookieSameSite,
     path: '/',
     maxAge: AUTH_TOKEN_TTL_SECONDS,
   };
@@ -46,8 +46,8 @@ export function getAuthCookieOptions(appConfig: AppConfig) {
 export function getClearAuthCookieOptions(appConfig: AppConfig) {
   return {
     httpOnly: true,
-    secure: appConfig.nodeEnv === 'production',
-    sameSite: 'lax' as const,
+    secure: appConfig.nodeEnv === 'production' || appConfig.cookieSameSite === 'none',
+    sameSite: appConfig.cookieSameSite,
     path: '/',
   };
 }

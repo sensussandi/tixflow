@@ -13,6 +13,7 @@ import {
 import {
   AuthError,
   createDemoBuyer,
+  enforceDemoAuthRateLimit,
   getDemoOrganizer,
   getUserById,
   loginWithPassword,
@@ -97,22 +98,28 @@ export const authRoutes: FastifyPluginAsync<AuthRoutesOptions> = async (fastify,
     return reply.code(200).send({ user });
   });
 
-  fastify.post('/api/auth/demo/buyer', async (_request, reply) => {
-    if (!appConfig.enableDemoAuth) {
-      return reply.code(403).send({ error: 'Demo authentication is disabled' });
-    }
-
-    const user = await createDemoBuyer(db);
-    await setAuthCookie(reply, user, appConfig);
-    return reply.code(201).send({ user });
-  });
-
-  fastify.post('/api/auth/demo/organizer', async (_request, reply) => {
+  fastify.post('/api/auth/demo/buyer', async (request, reply) => {
     if (!appConfig.enableDemoAuth) {
       return reply.code(403).send({ error: 'Demo authentication is disabled' });
     }
 
     try {
+      await enforceDemoAuthRateLimit(redis, request.ip, appConfig.demoAuthRateLimitMax);
+      const user = await createDemoBuyer(db);
+      await setAuthCookie(reply, user, appConfig);
+      return reply.code(201).send({ user });
+    } catch (error) {
+      return handleAuthError(reply, error);
+    }
+  });
+
+  fastify.post('/api/auth/demo/organizer', async (request, reply) => {
+    if (!appConfig.enableDemoAuth) {
+      return reply.code(403).send({ error: 'Demo authentication is disabled' });
+    }
+
+    try {
+      await enforceDemoAuthRateLimit(redis, request.ip, appConfig.demoAuthRateLimitMax);
       const user = await getDemoOrganizer(db, appConfig.seedOrganizerEmail);
       await setAuthCookie(reply, user, appConfig);
       return reply.code(200).send({ user });

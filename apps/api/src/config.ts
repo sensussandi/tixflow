@@ -43,6 +43,8 @@ const envSchema = z
       .min(16)
       .default('dev-qr-signing-secret-change-in-prod-32ch'),
     ENABLE_DEMO_AUTH: envBooleanSchema.default(true),
+    DEMO_AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(0).default(30),
+    COOKIE_SAME_SITE: z.enum(['lax', 'none']).default('lax'),
     PAYMENT_PROVIDER: paymentProviderSchema.default('simulator'),
     SIMULATOR_WEBHOOK_SECRET: z.string().min(8).default('dev-simulator-webhook-secret'),
     MIDTRANS_SERVER_KEY: z.string().default(''),
@@ -105,6 +107,8 @@ export interface AppConfig {
   jwtSecret: string;
   qrSigningSecret: string;
   enableDemoAuth: boolean;
+  demoAuthRateLimitMax: number;
+  cookieSameSite: 'lax' | 'none';
   paymentProvider: 'simulator' | 'midtrans';
   simulatorWebhookSecret: string;
   midtransServerKey: string;
@@ -125,6 +129,8 @@ export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
     jwtSecret: parsed.JWT_SECRET,
     qrSigningSecret: parsed.QR_SIGNING_SECRET,
     enableDemoAuth: parsed.ENABLE_DEMO_AUTH,
+    demoAuthRateLimitMax: parsed.DEMO_AUTH_RATE_LIMIT_MAX,
+    cookieSameSite: parsed.COOKIE_SAME_SITE,
     paymentProvider: parsed.PAYMENT_PROVIDER,
     simulatorWebhookSecret: parsed.SIMULATOR_WEBHOOK_SECRET,
     midtransServerKey: parsed.MIDTRANS_SERVER_KEY,
