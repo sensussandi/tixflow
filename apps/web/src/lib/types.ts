@@ -247,3 +247,90 @@ export interface UserTicketItem {
   checkedInAt: string | null;
   cancelledAt: string | null;
 }
+
+export interface OrganizerEventKpi extends EventSummary {
+  soldCount: number;
+  capacity: number;
+  confirmedGrossRevenueIdr: number;
+  checkedInCount: number;
+  latePaymentReviewCount: number;
+}
+
+export interface OrganizerTierBreakdown extends TicketTier {
+  soldCount: number;
+  heldCount: number;
+}
+
+export interface OrganizerOrderItem {
+  id: string;
+  orderCode: string;
+  userId: string;
+  contactName: string;
+  contactEmail: string;
+  subtotalIdr: number;
+  serviceFeeIdr: number;
+  totalIdr: number;
+  status: OrderStatus;
+  paymentProvider: PaymentProviderName | null;
+  paymentRef: string | null;
+  expiresAt: string;
+  paidAt: string | null;
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+export interface OrganizerAttendeeTicket {
+  id: string;
+  orderId: string;
+  tierId: string;
+  tierName: string;
+  seatId: string | null;
+  section: string | null;
+  rowLabel: string | null;
+  seatNumber: number | null;
+  ownerName: string;
+  ownerEmail: string;
+  ticketCode: string;
+  status: TicketStatus;
+  checkedInAt: string | null;
+  checkedInBy: string | null;
+  cancelledAt: string | null;
+}
+
+export interface OrganizerEventDetailResponse {
+  event: OrganizerEventKpi;
+  tiers: OrganizerTierBreakdown[];
+  orders: OrganizerOrderItem[];
+  tickets: OrganizerAttendeeTicket[];
+}
+
+export interface CheckInTicketSummary {
+  id: string;
+  ticketCode: string;
+  ownerName: string;
+  ownerEmail: string;
+  tierName: string;
+  seatLabel: string | null;
+  checkedInAt: string | null;
+  cancelledAt?: string | null;
+}
+
+export type CheckInVerifyResponse =
+  | {
+      status: 'SUCCESS';
+      ticket: CheckInTicketSummary;
+    }
+  | {
+      status: 'ALREADY_USED';
+      checkedInAt: string | null;
+      ticket: CheckInTicketSummary;
+    }
+  | {
+      status: 'CANCELLED';
+      ticket: CheckInTicketSummary;
+    }
+  | {
+      status: 'INVALID';
+      message: string;
+    };

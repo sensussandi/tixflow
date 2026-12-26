@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@tixflow/shared": "workspace:*",
+    "html5-qrcode": "^2.3.9",
     "lucide-react": "^0.511.0",
     "next": "^15.3.4",
     "qrcode": "^1.5.4",
