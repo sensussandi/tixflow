@@ -7,6 +7,9 @@ export function createRedisClient(
 ): Redis {
   return new Redis(url, {
     maxRetriesPerRequest: 3,
+    enableReadyCheck: false,
+    connectTimeout: 5000,
+    ...(url.startsWith('rediss://') ? { tls: {} } : {}),
     ...options,
   });
 }

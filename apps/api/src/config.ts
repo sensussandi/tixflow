@@ -119,7 +119,11 @@ export interface AppConfig {
 }
 
 export function parseConfig(env: NodeJS.ProcessEnv): AppConfig {
-  const parsed = envSchema.parse(env);
+  const normalizedEnv: NodeJS.ProcessEnv = {
+    ...env,
+    REDIS_URL: env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL,
+  };
+  const parsed = envSchema.parse(normalizedEnv);
   return {
     nodeEnv: parsed.NODE_ENV,
     port: parsed.PORT,

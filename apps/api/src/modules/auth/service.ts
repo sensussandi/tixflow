@@ -150,12 +150,17 @@ export async function enforceDemoAuthRateLimit(
     return;
   }
   const key = `rl:auth:demo:${ip || 'unknown'}`;
-  const result = (await redis.eval(
-    RATE_LIMIT_LUA,
-    1,
-    key,
-    LOGIN_RATE_LIMIT_WINDOW_SECONDS,
-  )) as [number | string, number | string];
+  let result: [number | string, number | string];
+  try {
+    result = (await redis.eval(
+      RATE_LIMIT_LUA,
+      1,
+      key,
+      LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    )) as [number | string, number | string];
+  } catch {
+    return;
+  }
 
   const count = Number(result[0]);
   const ttl = Number(result[1]);
