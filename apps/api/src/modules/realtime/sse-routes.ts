@@ -98,16 +98,20 @@ export const sseRoutes: FastifyPluginAsync<SseRoutesOptions> = async (fastify, o
 
     try {
       // Subscribe before reading the snapshot so updates committed mid-query are buffered and replayed.
-      unsubscribe = await pubsub.subscribe(eventId, (payload) => {
-        if (closed) {
-          return;
-        }
-        if (!snapshotSent) {
-          bufferedUpdates.push(payload);
-          return;
-        }
-        writeChunk(formatSseEvent('update', payload));
-      });
+      try {
+        unsubscribe = await pubsub.subscribe(eventId, (payload) => {
+          if (closed) {
+            return;
+          }
+          if (!snapshotSent) {
+            bufferedUpdates.push(payload);
+            return;
+          }
+          writeChunk(formatSseEvent('update', payload));
+        });
+      } catch (error) {
+        request.log.warn({ err: error, eventId }, 'Redis Pub/Sub unavailable; serving snapshot-only SSE');
+      }
 
       if (closed) {
         cleanup();

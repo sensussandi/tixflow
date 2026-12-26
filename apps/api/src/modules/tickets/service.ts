@@ -156,12 +156,17 @@ function serializeTicket(row: TicketRow): SerializedTicket {
 
 async function enforceCheckInRateLimit(redis: Redis, ip: string, staffId: string): Promise<void> {
   const key = `rl:checkin:verify:${ip}:${staffId}`;
-  const result = (await redis.eval(
-    RATE_LIMIT_LUA,
-    1,
-    key,
-    CHECKIN_RATE_LIMIT_WINDOW_SECONDS,
-  )) as [number | string, number | string];
+  let result: [number | string, number | string];
+  try {
+    result = (await redis.eval(
+      RATE_LIMIT_LUA,
+      1,
+      key,
+      CHECKIN_RATE_LIMIT_WINDOW_SECONDS,
+    )) as [number | string, number | string];
+  } catch {
+    return;
+  }
 
   const count = Number(result[0]);
   const ttl = Number(result[1]);
