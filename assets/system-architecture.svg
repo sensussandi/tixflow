@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-label="TixFlow System Architecture Diagram">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#232220" stroke-width="1" />
+    </pattern>
+    <marker id="arrow-light" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#C8C4BA" />
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#E04B3A" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#F59E0B" />
+    </marker>
+  </defs>
+
+  <style>
+    .font-title { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-weight: 700; }
+    .font-body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-weight: 500; }
+    .font-mono { font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace; font-weight: 600; }
+  </style>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="1120" height="480" rx="14" fill="#141413" />
+  <rect x="0" y="0" width="1120" height="480" rx="14" fill="url(#grid)" />
+  <rect x="0.75" y="0.75" width="1118.5" height="478.5" rx="13.5" fill="none" stroke="#2D2C29" stroke-width="1.5" />
+
+  <!-- Top Header Bar -->
+  <rect x="28" y="22" width="6" height="22" rx="1" fill="#D93829" />
+  <text x="44" y="39" fill="#FAFAF7" font-size="16" class="font-title" letter-spacing="0.4">TIXFLOW SYSTEM ARCHITECTURE</text>
+  <text x="1092" y="38" fill="#8C8982" font-size="11.5" text-anchor="end" class="font-mono">NEXT.JS 15 · FASTIFY 5 · POSTGRESQL 16 · REDIS 7</text>
+  <line x1="28" y1="58" x2="1092" y2="58" stroke="#2A2926" stroke-width="1" />
+
+  <!-- Column Labels -->
+  <text x="150" y="84" fill="#8C8982" font-size="11" text-anchor="middle" class="font-mono" letter-spacing="1.2">CLIENTS</text>
+  <text x="550" y="84" fill="#8C8982" font-size="11" text-anchor="middle" class="font-mono" letter-spacing="1.2">CORE BACKEND</text>
+  <text x="955" y="84" fill="#8C8982" font-size="11" text-anchor="middle" class="font-mono" letter-spacing="1.2">DATA &amp; INTEGRATIONS</text>
+
+  <!-- ==================== COLUMN 1: CLIENTS ==================== -->
+  <!-- Buyer Browser Card -->
+  <g transform="translate(30, 110)">
+    <rect width="240" height="128" rx="10" fill="#FAFAF7" stroke="#E4E2DC" stroke-width="1.5" />
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#141413" />
+    <text x="18" y="34" fill="#141413" font-size="15" class="font-title">Buyer Browser</text>
+    <text x="18" y="53" fill="#D93829" font-size="11.5" class="font-mono">Next.js 15 App Router</text>
+    <line x1="18" y1="66" x2="222" y2="66" stroke="#E4E2DC" stroke-width="1" />
+    <text x="18" y="86" fill="#57554F" font-size="12" class="font-body">• Catalog &amp; Live Seat Map</text>
+    <text x="18" y="106" fill="#57554F" font-size="12" class="font-body">• 2-Step Checkout &amp; QR Tickets</text>
+  </g>
+
+  <!-- Organizer & Gate Scanner Card -->
+  <g transform="translate(30, 290)">
+    <rect width="240" height="128" rx="10" fill="#FAFAF7" stroke="#E4E2DC" stroke-width="1.5" />
+    <rect x="0" y="0" width="240" height="6" rx="3" fill="#141413" />
+    <text x="18" y="34" fill="#141413" font-size="15" class="font-title">Organizer &amp; Gate Staff</text>
+    <text x="18" y="53" fill="#D93829" font-size="11.5" class="font-mono">Dashboard + WebRTC QR</text>
+    <line x1="18" y1="66" x2="222" y2="66" stroke="#E4E2DC" stroke-width="1" />
+    <text x="18" y="86" fill="#57554F" font-size="12" class="font-body">• Preset Venue Event Creator</text>
+    <text x="18" y="106" fill="#57554F" font-size="12" class="font-body">• KPIs, Revoke &amp; Gate Scanner</text>
+  </g>
+
+  <!-- ==================== COLUMN 2: CORE API ==================== -->
+  <g transform="translate(420, 128)">
+    <rect width="260" height="270" rx="12" fill="#1E1D1B" stroke="#D93829" stroke-width="2" />
+    <rect x="0" y="0" width="260" height="8" rx="4" fill="#D93829" />
+    <text x="20" y="38" fill="#FAFAF7" font-size="17" class="font-title">Fastify 5 API</text>
+    <text x="20" y="57" fill="#E04B3A" font-size="11.5" class="font-mono">TypeScript · Port :4000</text>
+    <line x1="20" y1="72" x2="240" y2="72" stroke="#33312D" stroke-width="1" />
+
+    <!-- Internal Modules -->
+    <rect x="20" y="86" width="220" height="28" rx="6" fill="#292724" stroke="#3A3834" stroke-width="1" />
+    <text x="32" y="104" fill="#FAFAF7" font-size="12" class="font-body">Auth, RBAC &amp; Ephemeral Demo</text>
+
+    <rect x="20" y="122" width="220" height="28" rx="6" fill="#292724" stroke="#3A3834" stroke-width="1" />
+    <text x="32" y="140" fill="#FAFAF7" font-size="12" class="font-body">Atomic Reserve &amp; 10s Sweeper</text>
+
+    <rect x="20" y="158" width="220" height="28" rx="6" fill="#292724" stroke="#3A3834" stroke-width="1" />
+    <text x="32" y="176" fill="#FAFAF7" font-size="12" class="font-body">SSE Seat Stream Broadcaster</text>
+
+    <rect x="20" y="194" width="220" height="28" rx="6" fill="#292724" stroke="#3A3834" stroke-width="1" />
+    <text x="32" y="212" fill="#FAFAF7" font-size="12" class="font-body">Payment Adapters &amp; Webhooks</text>
+
+    <rect x="20" y="230" width="220" height="28" rx="6" fill="#292724" stroke="#3A3834" stroke-width="1" />
+    <text x="32" y="248" fill="#FAFAF7" font-size="12" class="font-body">Signed QR &amp; Anti-Replay Gate</text>
+  </g>
+
+  <!-- ==================== COLUMN 3: DATA & EXTERNAL ==================== -->
+  <!-- PostgreSQL 16 -->
+  <g transform="translate(830, 98)">
+    <rect width="260" height="104" rx="10" fill="#1E1D1B" stroke="#3E63DD" stroke-width="1.5" />
+    <text x="18" y="30" fill="#FAFAF7" font-size="15" class="font-title">PostgreSQL 16</text>
+    <text x="18" y="48" fill="#8DA4EF" font-size="11" class="font-mono">Drizzle ORM · Source of Truth</text>
+    <text x="18" y="70" fill="#C8C4BA" font-size="11.5" class="font-body">ACID TX · SELECT FOR UPDATE</text>
+    <text x="18" y="88" fill="#C8C4BA" font-size="11.5" class="font-body">Partial Unique &amp; Idempotency Logs</text>
+  </g>
+
+  <!-- Redis 7 -->
+  <g transform="translate(830, 218)">
+    <rect width="260" height="96" rx="10" fill="#1E1D1B" stroke="#E04B3A" stroke-width="1.5" />
+    <text x="18" y="30" fill="#FAFAF7" font-size="15" class="font-title">Redis 7</text>
+    <text x="18" y="48" fill="#F27A6C" font-size="11" class="font-mono">ioredis · Real-Time &amp; Protection</text>
+    <text x="18" y="70" fill="#C8C4BA" font-size="11.5" class="font-body">Pub/Sub Seat Deltas · Lua Rate Limit</text>
+  </g>
+
+  <!-- Payment Gateway -->
+  <g transform="translate(830, 330)">
+    <rect width="260" height="104" rx="10" fill="#1E1D1B" stroke="#F59E0B" stroke-width="1.5" />
+    <text x="18" y="30" fill="#FAFAF7" font-size="15" class="font-title">Payment Provider</text>
+    <text x="18" y="48" fill="#FBBF24" font-size="11" class="font-mono">Simulator | Midtrans Snap</text>
+    <text x="18" y="70" fill="#C8C4BA" font-size="11.5" class="font-body">HMAC-SHA256 / SHA-512 Webhooks</text>
+    <text x="18" y="88" fill="#C8C4BA" font-size="11.5" class="font-body">Late-Payment Safe Review Flow</text>
+  </g>
+
+  <!-- ==================== ARROWS & LABELS ==================== -->
+  <!-- Buyer -> API (REST) -->
+  <path d="M 270 156 L 414 156" fill="none" stroke="#C8C4BA" stroke-width="1.8" marker-end="url(#arrow-light)" />
+  <rect x="284" y="133" width="120" height="18" rx="4" fill="#141413" />
+  <text x="344" y="146" fill="#C8C4BA" font-size="10.5" text-anchor="middle" class="font-mono">REST + Cookie</text>
+
+  <!-- Buyer <-> API (SSE) -->
+  <path d="M 276 206 L 414 206" fill="none" stroke="#E04B3A" stroke-width="2" stroke-dasharray="5 3" marker-start="url(#arrow-accent)" marker-end="url(#arrow-accent)" />
+  <rect x="281" y="213" width="126" height="18" rx="4" fill="#141413" />
+  <text x="344" y="226" fill="#F27A6C" font-size="10.5" text-anchor="middle" class="font-mono">SSE Live Seat Map</text>
+
+  <!-- Organizer -> API -->
+  <path d="M 270 352 L 414 352" fill="none" stroke="#C8C4BA" stroke-width="1.8" marker-end="url(#arrow-light)" />
+  <rect x="280" y="328" width="128" height="18" rx="4" fill="#141413" />
+  <text x="344" y="341" fill="#C8C4BA" font-size="10.5" text-anchor="middle" class="font-mono">REST + QR Verify</text>
+
+  <!-- API -> PostgreSQL -->
+  <path d="M 680 160 L 824 160" fill="none" stroke="#C8C4BA" stroke-width="1.8" marker-end="url(#arrow-light)" />
+  <rect x="692" y="136" width="124" height="18" rx="4" fill="#141413" />
+  <text x="754" y="149" fill="#C8C4BA" font-size="10.5" text-anchor="middle" class="font-mono">TX + FOR UPDATE</text>
+
+  <!-- API <-> Redis -->
+  <path d="M 686 266 L 824 266" fill="none" stroke="#E04B3A" stroke-width="1.8" marker-start="url(#arrow-accent)" marker-end="url(#arrow-accent)" />
+  <rect x="692" y="242" width="124" height="18" rx="4" fill="#141413" />
+  <text x="754" y="255" fill="#F27A6C" font-size="10.5" text-anchor="middle" class="font-mono">Pub/Sub + Limit</text>
+
+  <!-- API -> Payment -->
+  <path d="M 680 356 L 824 356" fill="none" stroke="#C8C4BA" stroke-width="1.8" marker-end="url(#arrow-light)" />
+  <rect x="696" y="333" width="116" height="18" rx="4" fill="#141413" />
+  <text x="754" y="346" fill="#C8C4BA" font-size="10.5" text-anchor="middle" class="font-mono">createSession()</text>
+
+  <!-- Payment -> API (Webhook) -->
+  <path d="M 830 392 L 686 392" fill="none" stroke="#F59E0B" stroke-width="1.8" marker-end="url(#arrow-amber)" />
+  <rect x="690" y="399" width="128" height="18" rx="4" fill="#141413" />
+  <text x="754" y="412" fill="#FBBF24" font-size="10.5" text-anchor="middle" class="font-mono">Signed Webhook</text>
+
+  <!-- Footer legend -->
+  <text x="28" y="460" fill="#6F6C65" font-size="11" class="font-mono">Zero-Overselling Architecture · Canonical Lock Order: orders -&gt; seats ASC -&gt; ticket_tiers ASC</text>
+</svg>

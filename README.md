@@ -85,17 +85,9 @@ TixFlow solves these end-to-end with PostgreSQL row-level locking (`SELECT ... F
 
 ## System Architecture
 
-```mermaid
-flowchart LR
-  Buyer["Buyer Browser (Next.js)"] -->|REST + HTTP-only Cookie| API["Fastify API (:4000)"]
-  Org["Organizer & Gate Scanner"] -->|REST + WebRTC QR| API
-  Buyer <-->|SSE /api/events/:id/stream| API
-  API -->|ACID TX, FOR UPDATE, Partial Index| PG[("PostgreSQL 16")]
-  API -->|Pub/Sub Seat Updates & Lua Rate Limits| Redis[("Redis 7")]
-  API -->|10s Expiry Sweeper + Lazy Expiry| PG
-  API -->|createSession| Pay["Simulator or Midtrans Snap"]
-  Pay -->|Signed Webhook POST| API
-```
+<p align="center">
+  <img src="assets/system-architecture.svg" alt="TixFlow System Architecture Diagram" width="100%" />
+</p>
 
 ---
 
