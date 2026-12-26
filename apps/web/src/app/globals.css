@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #FAFAF7;
+  --color-surface: #FFFFFF;
+  --color-muted: #F2F0EA;
+  --color-border: #E4E2DC;
+  --color-ink: #141413;
+  --color-ink-secondary: #57554F;
+  --color-vermilion: #D93829;
+  --color-vermilion-hover: #B92D20;
+
+  --color-held-bg: #FEF3C7;
+  --color-held-border: #B45309;
+  --color-held-ink: #92400E;
+  --color-sold-bg: #E5E3DD;
+  --color-sold-ink: #5F5C56;
+
+  --color-success-bg: #F0FDF4;
+  --color-success-ink: #15803D;
+  --color-warn-bg: #FFFBEB;
+  --color-warn-ink: #B45309;
+  --color-error-bg: #FEF2F2;
+  --color-error-ink: #B91C1C;
+
+  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: #FAFAF7;
+    color: #141413;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: #FAFAF7;
+    color: #141413;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D93829;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.ticket-perforation {
+  background-image: linear-gradient(to right, #D4D1C8 50%, transparent 50%);
+  background-size: 12px 1.5px;
+  background-repeat: repeat-x;
+  background-position: center;
+  height: 2px;
+}
+
+.stage-trapezoid {
+  clip-path: polygon(6% 0%, 94% 0%, 100% 100%, 0% 100%);
+}

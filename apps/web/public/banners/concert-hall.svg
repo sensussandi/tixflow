@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" role="img" aria-label="Concert Hall Lights editorial stage illustration">
+  <rect width="1200" height="675" fill="#141413"/>
+  <rect x="36" y="36" width="1128" height="603" fill="none" stroke="#FAFAF7" stroke-opacity="0.18" stroke-width="2"/>
+  <polygon points="180,675 490,90 540,90 360,675" fill="#FAFAF7" fill-opacity="0.09"/>
+  <polygon points="560,675 585,90 615,90 640,675" fill="#D93829" fill-opacity="0.28"/>
+  <polygon points="840,675 660,90 710,90 1020,675" fill="#FAFAF7" fill-opacity="0.09"/>
+  <g stroke="#E4E2DC" stroke-opacity="0.22" stroke-width="1.5" fill="none">
+    <path d="M120 490 Q600 360 1080 490"/>
+    <path d="M90 535 Q600 395 1110 535"/>
+    <path d="M60 585 Q600 430 1140 585"/>
+    <path d="M30 640 Q600 470 1170 640"/>
+  </g>
+  <rect x="380" y="90" width="440" height="10" fill="#FAFAF7"/>
+  <rect x="470" y="100" width="260" height="6" fill="#D93829"/>
+  <circle cx="515" cy="95" r="5" fill="#FAFAF7"/>
+  <circle cx="600" cy="95" r="6" fill="#D93829"/>
+  <circle cx="685" cy="95" r="5" fill="#FAFAF7"/>
+  <g stroke="#D93829" stroke-width="2.5" opacity="0.9">
+    <line x1="120" y1="220" x2="120" y2="330"/>
+    <line x1="146" y1="255" x2="146" y2="310"/>
+    <line x1="172" y1="200" x2="172" y2="350"/>
+    <line x1="1028" y1="200" x2="1028" y2="350"/>
+    <line x1="1054" y1="255" x2="1054" y2="310"/>
+    <line x1="1080" y1="220" x2="1080" y2="330"/>
+  </g>
+  <g fill="#FAFAF7" fill-opacity="0.16">
+    <rect x="300" y="458" width="28" height="22" rx="4"/>
+    <rect x="342" y="446" width="28" height="22" rx="4"/>
+    <rect x="384" y="436" width="28" height="22" rx="4"/>
+    <rect x="426" y="428" width="28" height="22" rx="4"/>
+    <rect x="468" y="422" width="28" height="22" rx="4"/>
+    <rect x="510" y="418" width="28" height="22" rx="4"/>
+    <rect x="552" y="416" width="28" height="22" rx="4"/>
+    <rect x="620" y="416" width="28" height="22" rx="4"/>
+    <rect x="662" y="418" width="28" height="22" rx="4"/>
+    <rect x="704" y="422" width="28" height="22" rx="4"/>
+    <rect x="746" y="428" width="28" height="22" rx="4"/>
+    <rect x="788" y="436" width="28" height="22" rx="4"/>
+    <rect x="830" y="446" width="28" height="22" rx="4"/>
+    <rect x="872" y="458" width="28" height="22" rx="4"/>
+  </g>
+  <rect x="552" y="416" width="28" height="22" rx="4" fill="#D93829"/>
+  <rect x="620" y="416" width="28" height="22" rx="4" fill="#D93829"/>
+  <line x1="36" y1="540" x2="1164" y2="540" stroke="#FAFAF7" stroke-opacity="0.2" stroke-dasharray="10 10" stroke-width="2"/>
+  <text x="64" y="608" fill="#FAFAF7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" letter-spacing="4">CONCERT HALL</text>
+  <text x="1136" y="608" text-anchor="end" fill="#E4E2DC" font-family="monospace" font-size="20" letter-spacing="2">SERIES 01 / SEATED + PIT</text>
+</svg>
