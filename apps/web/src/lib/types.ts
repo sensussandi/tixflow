@@ -2,11 +2,25 @@ import type {
   EventCategory,
   EventStatus,
   OrderStatus,
+  PaymentProviderName,
   SeatStatus,
+  TicketStatus,
   TierType,
   UserRole,
   VenuePresetKey,
 } from '@tixflow/shared';
+
+export type {
+  EventCategory,
+  EventStatus,
+  OrderStatus,
+  PaymentProviderName,
+  SeatStatus,
+  TicketStatus,
+  TierType,
+  UserRole,
+  VenuePresetKey,
+};
 
 export interface AuthUser {
   id: string;
@@ -121,3 +135,115 @@ export interface SseUpdatePayload {
 }
 
 export type SseConnectionState = 'connecting' | 'connected' | 'reconnecting';
+
+export interface OrderDetailItem {
+  id: string;
+  tierId: string;
+  tierName: string;
+  tierType: TierType;
+  seatId: string | null;
+  seatLabel: string | null;
+  section: string | null;
+  rowLabel: string | null;
+  seatNumber: number | null;
+  quantity: number;
+  unitPriceIdr: number;
+}
+
+export interface OrderDetailEvent {
+  id: string;
+  slug: string;
+  title: string;
+  venueName: string;
+  city: string;
+  startAt: string;
+  endAt: string;
+  bannerUrl: string;
+}
+
+export interface OrderDetail {
+  id: string;
+  orderCode: string;
+  eventId: string;
+  event: OrderDetailEvent | null;
+  status: OrderStatus;
+  subtotalIdr: number;
+  serviceFeeIdr: number;
+  totalIdr: number;
+  expiresAt: string;
+  serverTime: string;
+  contactName: string;
+  contactEmail: string;
+  paymentProvider: PaymentProviderName | null;
+  paymentRef: string | null;
+  paymentUrl: string | null;
+  paidAt: string | null;
+  createdAt: string;
+  items: OrderDetailItem[];
+}
+
+export interface CheckoutPayResponse {
+  orderId: string;
+  paymentProvider: PaymentProviderName;
+  paymentRef: string;
+  paymentUrl: string;
+}
+
+export interface CancelOrderResponse {
+  orderId: string;
+  orderCode: string;
+  status: 'CANCELLED';
+}
+
+export interface SimulatorSession {
+  orderId: string;
+  orderCode: string;
+  totalIdr: number;
+  status: OrderStatus;
+  expiresAt: string;
+  contactName: string;
+  contactEmail: string;
+  paymentRef: string | null;
+  lastProviderEventId: string | null;
+}
+
+export type SimulatorAction = 'success' | 'failed' | 'expired' | 'duplicate';
+
+export interface SimulatorTriggerResponse {
+  webhookStatus: string;
+  idempotent: boolean;
+  orderStatus: OrderStatus | null;
+  providerEventId: string;
+}
+
+export interface UserTicketItem {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  eventId: string;
+  event: {
+    title: string;
+    slug: string;
+    venueName: string;
+    city: string;
+    startAt: string;
+    bannerUrl: string;
+  };
+  tier: {
+    name: string;
+    type: TierType;
+  };
+  seat: {
+    section: string;
+    rowLabel: string;
+    seatNumber: number;
+  } | null;
+  seatLabel: string | null;
+  ticketCode: string;
+  qrPayload: string;
+  ownerName: string;
+  ownerEmail: string;
+  status: TicketStatus;
+  checkedInAt: string | null;
+  cancelledAt: string | null;
+}
