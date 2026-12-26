@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/tixflow-banner.jpg" alt="TixFlow — Hybrid Event & Concert Ticketing System" width="100%" />
+  <img src="assets/tixflow-banner.jpg" alt="TixFlow - Hybrid Event & Concert Ticketing System" width="100%" />
 </p>
 
 <h1 align="center">TixFlow</h1>
@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Status-Portfolio_Project-141413?style=flat-square" alt="Portfolio Project" />
   <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Next.js-15-141413?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Fastify-5-141413?style=flat-square&logo=fastify&logoColor=white" alt="Fastify 5" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
   <img src="https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white" alt="Redis 7" />
   <img src="https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright" />
-  <img src="https://img.shields.io/badge/k6-Load_Test-7D64FF?style=flat-square&logo=k6&logoColor=white" alt="k6" />
   <img src="https://img.shields.io/badge/License-MIT-D93829?style=flat-square" alt="MIT License" />
 </p>
 
@@ -25,6 +25,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
+- [Interface Screenshots](#interface-screenshots)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [System Architecture](#system-architecture)
@@ -34,19 +35,32 @@
 - [Environment Variables](#environment-variables)
 - [API Reference](#api-reference)
 - [2-Minute Demo Walkthrough](#2-minute-demo-walkthrough)
-- [Testing & War-Tiket Benchmark](#testing--war-tiket-benchmark)
+- [Testing & Benchmark](#testing--benchmark)
 - [Engineering Trade-offs](#engineering-trade-offs)
 - [Roadmap](#roadmap)
 - [Documentation](#documentation)
+- [Author & Contact](#author--contact)
 - [License](#license)
 
 ---
 
 ## Overview
 
-**TixFlow** is a full-stack event and concert ticketing application built as a pnpm TypeScript monorepo. Unlike standard CRUD apps, ticketing systems face real-world concurrency, state-synchronization, and payment-integrity problems: hundreds of buyers racing for the last seat, abandoned checkouts locking inventory indefinitely, duplicate payment gateway webhooks, and forged or reused QR tickets at the venue gate.
+**TixFlow** is a full-stack event and concert ticketing portfolio project built as a pnpm TypeScript monorepo. Unlike standard CRUD apps, ticketing systems face real-world concurrency, state-synchronization, and payment-integrity challenges: hundreds of buyers racing for the last seat, abandoned checkouts locking inventory indefinitely, duplicate payment gateway webhooks, and forged or reused QR tickets at the venue gate.
 
 TixFlow solves these end-to-end with PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), canonical lock ordering to prevent deadlocks, Redis Pub/Sub + Server-Sent Events (SSE) for sub-second seat updates, per-provider idempotent webhooks (Built-in Simulator + Midtrans Snap Sandbox), and HMAC-signed QR tickets with atomic single-use gate verification.
+
+> **Language Note:** The user interface copy and button labels (e.g. *"Lanjut ke Checkout"*, *"Bayar Sekarang"*) are intentionally written in **Bahasa Indonesia** to match the Indonesian concert & event ticketing market (alongside Midtrans Snap integration), while source code, API contracts, and developer documentation are written in English.
+
+---
+
+## Interface Screenshots
+
+| Storefront Event Catalog (`/`) | Real-Time Interactive Seat Map (`/events/[slug]`) |
+| :---: | :---: |
+| ![TixFlow Event Catalog](assets/screenshots/01-catalog.png) | ![TixFlow Interactive Seat Map](assets/screenshots/02-seat-map.png) |
+| **Printable QR E-Tickets (`/tickets`)** | **Organizer QR Gate Scanner (`/organizer/events/[id]/checkin`)** |
+| ![TixFlow QR E-Tickets](assets/screenshots/03-tickets-qr.png) | ![TixFlow QR Gate Scanner](assets/screenshots/04-organizer-checkin.png) |
 
 ---
 
@@ -94,10 +108,11 @@ TixFlow solves these end-to-end with PostgreSQL row-level locking (`SELECT ... F
 ## Project Structure
 
 ```text
-ticket-order/
-├── assets/                     # README banner and static project assets
+tixflow/
+├── assets/                     # README banner, architecture SVG, and UI screenshots
 ├── docs/
-│   └── PRD.md                  # Product Requirements Document (functional & technical spec)
+│   ├── PRD.md                  # Product Requirements Document (functional & technical spec)
+│   └── BENCHMARKS.md           # Detailed test verification & k6 war-tiket benchmark logs
 ├── DESIGN.md                   # Visual direction, color tokens, typography, and a11y rules
 ├── docker-compose.yml          # Local PostgreSQL 16 & Redis 7 with healthchecks
 ├── packages/
@@ -152,7 +167,10 @@ Each paid ticket receives a human-readable code (`TIX-XXXX-XXXX`, using an unamb
 
 ## Prerequisites & Quick Start
 
-**Prerequisites:** Node.js `>= 20`, pnpm `>= 12`, and Docker (for PostgreSQL 16 and Redis 7).
+**Prerequisites:**
+- **Node.js** `>= 20` (declared in `engines.node` in [`package.json`](package.json))
+- **pnpm** `12.31.0` (pinned in `packageManager` and `engines.pnpm` in [`package.json`](package.json); install via `npm install -g pnpm@12.31.0` or `corepack enable`)
+- **Docker** (for PostgreSQL 16 and Redis 7)
 
 ```bash
 # 1. Clone the repository
@@ -258,73 +276,40 @@ All configuration keys are documented in [`.env.example`](.env.example). Never c
 
 ---
 
-## Testing & War-Tiket Benchmark
+## Testing & Benchmark
 
-### Unit & Integration Tests
+### Unit, Integration & E2E Tests
 
 ```bash
+# Unit & integration tests (requires Docker Postgres 16 + Redis 7)
 pnpm test
 pnpm typecheck
-```
 
-Verified on 2026-12-26 (Windows 11, Node `v22.16.0`, Docker PostgreSQL 16 + Redis 7):
-- `@tixflow/shared`: 1 file, **5/5 tests passed**
-- `@tixflow/api`: 7 files, **51/51 tests passed** (includes 50 concurrent buyers racing for 5 quota tickets, crossed-order anti-deadlock test, lazy/worker expiry, webhook signature & idempotency, late payment review, `< 500ms` SSE delivery, signed QR issuance, revoke, and concurrent double-scan check-in)
-- `@tixflow/web`: 3 files, **12/12 tests passed**
-- `pnpm typecheck`: **0 errors** across all 3 workspace packages
-
-### Playwright End-to-End Test
-
-```bash
+# Playwright end-to-end browser flow
 pnpm build
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-If port `3000` is already in use locally:
+If port `3000` is occupied locally, override the web port with `PLAYWRIGHT_WEB_PORT=3100 pnpm test:e2e`.
+
+### k6 "War Tiket" Load Test (500 VUs vs 20 Tickets)
+
+`loadtests/war-tiket.js` creates a temporary 20-ticket quota event, fires 500 concurrent VUs (`POST /api/auth/demo/buyer` -> `POST /api/orders/reserve`), and verifies in `teardown()` that `availableQuota === 0` and `oversold === 0`:
 
 ```bash
-# PowerShell
-$env:PLAYWRIGHT_WEB_PORT='3100'; pnpm test:e2e
-
-# bash / zsh
-PLAYWRIGHT_WEB_PORT=3100 pnpm test:e2e
-```
-
-Verified on 2026-12-26 (`PLAYWRIGHT_WEB_PORT=3100`): **1/1 passed** (`13.0s` total, `4.0s` test runtime, zero `pageerror` events).
-
-### k6 "War Tiket" Load Test (500 Concurrent VUs vs 20 Tickets)
-
-`loadtests/war-tiket.js` creates a temporary `OPEN_FIELD` event with a 20-ticket quota tier, runs 500 concurrent VUs (`POST /api/auth/demo/buyer` followed by `POST /api/orders/reserve`), and asserts in `teardown()` that `availableQuota === 0`, `heldCount + soldCount === 20`, and `oversold === 0`.
-
-```bash
-# Local k6 CLI (recommended)
+# Recommended: native k6 CLI against local API
 k6 run -e BASE_URL=http://127.0.0.1:4000 loadtests/war-tiket.js
 
-# Docker (bash / zsh)
+# Alternative: Docker k6 (bash / zsh)
 docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 \
   run -e BASE_URL=http://host.docker.internal:4000 - < loadtests/war-tiket.js
 ```
 
-```powershell
-# Docker (PowerShell)
-Get-Content -Raw loadtests/war-tiket.js | docker run --rm --add-host=host.docker.internal:host-gateway -i grafana/k6 `
-  run -e BASE_URL=http://host.docker.internal:4000 -
-```
+**Latest verification summary:** All 68 unit/integration tests, TypeScript checks, Playwright E2E, and k6 zero-overselling invariants (`20 x 201`, `0` oversold) passed. Full dated run tables and latency breakdowns are archived in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
-#### Observed Benchmark Results (2026-12-26)
-
-Environment: single local Node.js `v22.16.0` API process (`node apps/api/dist/server.js`, default `pg.Pool` max 10 connections), Docker `grafana/k6:latest` targeting `http://host.docker.internal:4000`, Docker Postgres 16 + Redis 7 on Windows.
-
-| Run | VUs | Bridge TCP Refused (`auth_failed`) | Authenticated VUs | `reserve_201` | `reserve_409` | `reserve_other` | Teardown `availableQuota` | `oversold` | `auth_duration` p95 | `reserve_duration` p95 |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
-| Run 1 | 500 | 29 | 471 | 20 | 451 | 0 | 0 | 0 | not split | not split |
-| Run 2 | 500 | 59 | 441 | 20 | 421 | 0 | 0 | 0 | 29.96s | 1.52s |
-
-Key observations:
-- Every connected VU returned either `201` (exact count `20`) or `409` (`0` unexpected errors, `0` overselling).
-- Both Docker runs exited `99` solely because Docker Desktop's `host.docker.internal` bridge refused 29 / 59 simultaneous TCP SYN dials at `t=0`; running native `k6` avoids the VM bridge bottleneck.
-- `auth_duration` (`p95=29.96s`) reflected 441 simultaneous `bcrypt.hash(..., 10)` calls on Node's default 4-thread libuv pool, whereas `POST /api/orders/reserve` serialized cleanly at `p95=1.52s`.
+> [!NOTE]
+> **Windows / Docker Desktop Compatibility Note:** When running `grafana/k6` inside Docker Desktop on Windows against `host.docker.internal`, the VM network bridge can refuse a small fraction of simultaneous TCP SYN dials at `t=0`. That behavior is specific to the Windows Docker Desktop bridge environment; run native `k6` directly on the host for clean 500/500 connection bursts (details in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)).
 
 ---
 
@@ -343,7 +328,7 @@ Key observations:
 - Virtual waiting room / queue for high-demand ticket drops.
 - Multi-tenant organizer workspaces with split payouts and promo/voucher engine.
 - Automated refund & ticket transfer workflows.
-- Rate-limiting & `FOR UPDATE` hardening on organizer quota edits during live drops.
+- `FOR UPDATE` row-locking and rate-limiting specifically on **Organizer event/quota edit endpoints** (`PATCH /api/organizer/events/:id`) during live ticket drops, plus rate-limiting on demo auth endpoints for public deployments. *(Buyer login, reservation, and gate check-in endpoints are already rate-limited via Redis Lua scripts.)*
 
 ---
 
@@ -351,6 +336,18 @@ Key observations:
 
 - [Product Requirements Document (`docs/PRD.md`)](docs/PRD.md)
 - [Visual & UI Design Direction (`DESIGN.md`)](DESIGN.md)
+- [Verification & Benchmark Logs (`docs/BENCHMARKS.md`)](docs/BENCHMARKS.md)
+
+---
+
+## Author & Contact
+
+- **Project Status:** Full-Stack Portfolio Project
+- **Author:** Sensus Sandi
+- **GitHub:** [@sensussandi](https://github.com/sensussandi)
+- **Email:** sensussandi74@gmail.com
+
+Feel free to open an issue on GitHub or reach out via email for questions, feedback, or collaboration.
 
 ---
 
