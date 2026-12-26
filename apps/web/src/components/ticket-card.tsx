@@ -179,7 +179,6 @@ export function TicketCard({ ticket, onPrint }: TicketCardProps) {
       >
         <div className="ticket-perforation w-full md:hidden" />
         <div className="hidden h-full border-l-[1.5px] border-dashed border-[#D4D1C8] md:block" />
-        <span className="ticket-stub-notch absolute -left-3 top-1/2 hidden h-6 w-6 -translate-y-1/2 rounded-full border-[1.5px] border-ink bg-canvas md:hidden" />
       </div>
 
       <div className="flex flex-col items-center justify-between gap-3 bg-muted/60 p-5 sm:p-6 md:w-64 md:shrink-0">

@@ -71,17 +71,22 @@ export default function MockPayPage() {
       const data = await apiFetch<SimulatorSession>(
         `/api/simulator/sessions/${encodeURIComponent(paymentRef)}`,
       );
-      setSession(data);
-      setLoadError(null);
+      let nextSession = data;
+      let nextServerTime: string | null = null;
 
       try {
         const orderDetail = await apiFetch<OrderDetail>(
           `/api/orders/${encodeURIComponent(data.orderId)}`,
         );
-        setServerTime(orderDetail.serverTime);
+        nextServerTime = orderDetail.serverTime;
+        nextSession = { ...data, status: orderDetail.status };
       } catch {
-        setServerTime(null);
+        nextServerTime = null;
       }
+
+      setSession(nextSession);
+      setServerTime(nextServerTime);
+      setLoadError(null);
     } catch (err) {
       if (err instanceof ApiError) {
         setLoadError({ status: err.status, message: err.message });

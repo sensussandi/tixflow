@@ -129,9 +129,4 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-
-  .ticket-stub-notch {
-    background: #ffffff !important;
-    border-color: #141413 !important;
-  }
 }

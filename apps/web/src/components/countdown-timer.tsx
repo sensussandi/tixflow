@@ -46,10 +46,11 @@ export function CountdownTimer({
     ? Math.max(0, anchor.expiresMs - (nowMs + anchor.offsetMs))
     : 0;
 
+  const isExpired = remainingMs <= 0;
   const isUrgent = remainingMs < URGENCY_THRESHOLD_MS;
 
   useEffect(() => {
-    if (remainingMs <= 0) {
+    if (isExpired) {
       if (firedKeyRef.current !== anchor.key) {
         firedKeyRef.current = anchor.key;
         onExpireRef.current?.();
@@ -64,7 +65,7 @@ export function CountdownTimer({
     return () => {
       window.clearInterval(timerId);
     };
-  }, [remainingMs <= 0, anchor.key]);
+  }, [isExpired, anchor.key]);
 
   return (
     <span

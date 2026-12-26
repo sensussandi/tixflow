@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { CountdownTimer } from '@/components/countdown-timer';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -40,12 +40,16 @@ export default function CheckoutPage() {
 
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
-  const [formInitialized, setFormInitialized] = useState(false);
+  const formInitializedRef = useRef(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [expiredNotice, setExpiredNotice] = useState(false);
+
+  useEffect(() => {
+    formInitializedRef.current = false;
+  }, [orderId]);
 
   const loadOrder = useCallback(async () => {
     if (!orderId) {
@@ -57,10 +61,10 @@ export default function CheckoutPage() {
       );
       setOrder(data);
       setLoadError(null);
-      if (!formInitialized) {
+      if (!formInitializedRef.current) {
         setContactName(data.contactName || user?.name || '');
         setContactEmail(data.contactEmail || user?.email || '');
-        setFormInitialized(true);
+        formInitializedRef.current = true;
       }
       if (data.status === 'EXPIRED') {
         setExpiredNotice(true);
@@ -79,7 +83,7 @@ export default function CheckoutPage() {
     } finally {
       setLoading(false);
     }
-  }, [orderId, formInitialized, user?.name, user?.email]);
+  }, [orderId, user?.name, user?.email]);
 
   useEffect(() => {
     if (authLoading) {
