@@ -6,6 +6,8 @@ import { config, type AppConfig } from './config.js';
 import { db, type Database } from './db/index.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { eventRoutes } from './modules/events/routes.js';
+import { orderRoutes } from './modules/orders/routes.js';
+import type { OnSeatUpdate } from './modules/orders/types.js';
 import { authPlugin } from './plugins/auth.js';
 import { createRedisClient } from './redis/index.js';
 
@@ -13,6 +15,7 @@ export interface BuildAppOptions {
   db?: Database;
   redis?: Redis;
   config?: AppConfig;
+  onSeatUpdate?: OnSeatUpdate;
 }
 
 export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -47,6 +50,11 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
 
   await app.register(authRoutes, { db: database, redis, config: appConfig });
   await app.register(eventRoutes, { db: database });
+  await app.register(orderRoutes, {
+    db: database,
+    redis,
+    onSeatUpdate: opts.onSeatUpdate,
+  });
 
   return app;
 }
