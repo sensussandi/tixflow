@@ -13,6 +13,8 @@ import type { OnOrderPaid, PaymentProvider } from './modules/payments/provider.j
 import { paymentRoutes } from './modules/payments/routes.js';
 import { createSeatPubSub } from './modules/realtime/pubsub.js';
 import { sseRoutes } from './modules/realtime/sse-routes.js';
+import { ticketRoutes } from './modules/tickets/routes.js';
+import { issueTicketsForOrder } from './modules/tickets/service.js';
 import { authPlugin } from './plugins/auth.js';
 import { createRedisClient } from './redis/index.js';
 
@@ -76,13 +78,18 @@ export async function buildApp(opts: BuildAppOptions = {}): Promise<FastifyInsta
     redis,
     onSeatUpdate: opts.onSeatUpdate ?? publishSeatUpdate,
   });
+  const defaultOnOrderPaid: OnOrderPaid = async (tx, order) => {
+    await issueTicketsForOrder(tx, order, appConfig.qrSigningSecret);
+  };
+
   await app.register(paymentRoutes, {
     db: database,
     config: appConfig,
     onSeatUpdate: opts.onSeatUpdate ?? publishSeatUpdate,
-    onOrderPaid: opts.onOrderPaid,
+    onOrderPaid: opts.onOrderPaid ?? defaultOnOrderPaid,
     paymentProviders: opts.paymentProviders,
   });
+  await app.register(ticketRoutes, { db: database, redis, config: appConfig });
 
   return app;
 }
